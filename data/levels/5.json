@@ -1,0 +1,103 @@
+{
+  "chapter": 0,
+  "composite": null,
+  "config": {
+    "attempts": 500,
+    "dimensions": [
+      3,
+      3,
+      3
+    ],
+    "fill": 0.25,
+    "max": 4,
+    "min": 2,
+    "turn": 0.5,
+    "walk": 1000
+  },
+  "generator": "ordinary-v1",
+  "level": {
+    "arrows": [
+      {
+        "group": null,
+        "id": 1,
+        "keys": [],
+        "path": [
+          [
+            1,
+            1,
+            1
+          ],
+          [
+            0,
+            1,
+            1
+          ],
+          [
+            0,
+            2,
+            1
+          ],
+          [
+            0,
+            2,
+            0
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "group": null,
+        "id": 2,
+        "keys": [],
+        "path": [
+          [
+            1,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            1
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      }
+    ],
+    "dimensions": [
+      3,
+      3,
+      3
+    ],
+    "exits": [],
+    "rules": {
+      "hint": 3,
+      "restricted": false,
+      "reverse": 0,
+      "undo": 5
+    }
+  },
+  "mistake_target": 0,
+  "number": 5,
+  "optimal": true,
+  "reference": [
+    {
+      "id": 2,
+      "kind": 0
+    },
+    {
+      "id": 1,
+      "kind": 0
+    }
+  ],
+  "reverse_target": 0,
+  "seed": 1400,
+  "version": 1
+}

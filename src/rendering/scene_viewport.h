@@ -1,0 +1,29 @@
+#pragma once
+#include "rendering/prototype.h"
+#include "raymath.h"
+#include "rendering/theme.h"
+#include <algorithm>
+#include <cmath>
+namespace unweave::view {
+// A self-contained framebuffer: projection and picking share its logical dimensions.
+class SceneViewport {
+    RenderTexture2D texture_{};
+public:
+    void release(){if(texture_.id){UnloadRenderTexture(texture_);texture_={};}}
+    ~SceneViewport(){if(IsWindowReady())release();}
+    void draw(const SceneRenderer& renderer,const GameController& game,Camera3D camera,Rectangle area,int selected,bool xray,bool dark,bool fit=false){
+        int w=std::max(1,static_cast<int>(area.width)),h=std::max(1,static_cast<int>(area.height));
+        if(texture_.texture.width!=w||texture_.texture.height!=h){release();texture_=LoadRenderTexture(w,h);SetTextureFilter(texture_.texture,TEXTURE_FILTER_BILINEAR);}
+        if(fit)camera=fitted(camera,game.state().level().dimensions,{float(w),float(h)});
+        BeginTextureMode(texture_);ClearBackground(make_theme(dark).background);
+        renderer.draw(game,camera,selected,xray,dark,false);EndTextureMode();
+        DrawTexturePro(texture_.texture,{0,0,float(w),-float(h)},area,{0,0},0,WHITE);
+    }
+    static Camera3D fitted(Camera3D camera,Point3D d,Vector2 size){
+        float radius=Vector3Length({float(d.x),float(d.y),float(d.z)})*0.5f+0.45f;
+        float half=camera.fovy*DEG2RAD*0.5f;half=std::min(half,std::atan(std::tan(half)*size.x/size.y));
+        camera.position=Vector3Add(camera.target,Vector3Scale(Vector3Normalize(Vector3Subtract(camera.position,camera.target)),radius/std::sin(half)*1.08f));return camera;
+    }
+    static Ray ray(Vector2 mouse,Camera3D camera,Rectangle area){return GetScreenToWorldRayEx({mouse.x-area.x,mouse.y-area.y},camera,int(area.width),int(area.height));}
+};
+}

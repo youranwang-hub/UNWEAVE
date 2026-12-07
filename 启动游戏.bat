@@ -1,0 +1,31 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+set "GAME_DIR=%~dp0build-game\Release"
+if not exist "%GAME_DIR%\unweave_game.exe" (
+    echo Release executable not found. Build the game in Release mode first.
+    pause
+    exit /b 1
+)
+if not exist "%GAME_DIR%\data\levels\25.json" (
+    echo Campaign resources not found. Rebuild the game to copy its data directory.
+    pause
+    exit /b 1
+)
+if not exist "%GAME_DIR%\data\showcases\3.json" (
+    echo Showcase data missing. Rebuild the Release target.
+    pause
+    exit /b 1
+)
+if not exist "%GAME_DIR%\data\fonts\glyphs.txt" (
+    echo UI glyph data missing. Rebuild the Release target.
+    pause
+    exit /b 1
+)
+start "" /D "%GAME_DIR%" "%GAME_DIR%\unweave_game.exe"
+if errorlevel 1 (
+    echo Failed to start UNWEAVE.
+    pause
+    exit /b 1
+)
+exit /b 0

@@ -1,0 +1,43 @@
+# Build outputs and local dependency caches
+/build/
+/build-*/
+/out/
+/.vs/
+/.idea/
+/CMakeUserPresets.json
+/CMakeCache.txt
+/CMakeFiles/
+/Testing/
+# Personal runtime data and generated test artifacts
+/saves/
+**/smoke-saves/
+**/smoke-*-saves/
+/system-test-output/
+*.json.bak
+*.json.tmp
+*.log
+# Local editor/user state; retain deliberate shared configuration
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+.vscode/*.local.json
+# Credentials: examples may be versioned, actual values must not be
+.env
+.env.*
+!.env.example
+/.aws/
+/.ssh/
+*.pem
+*.key
+# Additional generated outputs and local caches
+/dist/
+/.cache/
+__pycache__/
+*.pyc
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib

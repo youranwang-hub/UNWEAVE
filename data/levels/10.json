@@ -1,0 +1,243 @@
+{
+  "chapter": 1,
+  "composite": null,
+  "config": {
+    "attempts": 500,
+    "dimensions": [
+      4,
+      4,
+      4
+    ],
+    "fill": 0.3,
+    "max": 4,
+    "min": 2,
+    "turn": 0.5,
+    "walk": 1000
+  },
+  "generator": "ordinary-v1",
+  "level": {
+    "arrows": [
+      {
+        "group": null,
+        "id": 1,
+        "keys": [],
+        "path": [
+          [
+            0,
+            1,
+            3
+          ],
+          [
+            0,
+            0,
+            3
+          ],
+          [
+            1,
+            0,
+            3
+          ],
+          [
+            2,
+            0,
+            3
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "group": null,
+        "id": 2,
+        "keys": [],
+        "path": [
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            1,
+            2,
+            2
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "group": null,
+        "id": 3,
+        "keys": [],
+        "path": [
+          [
+            3,
+            2,
+            2
+          ],
+          [
+            2,
+            2,
+            2
+          ],
+          [
+            2,
+            3,
+            2
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "group": null,
+        "id": 4,
+        "keys": [],
+        "path": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "group": null,
+        "id": 5,
+        "keys": [],
+        "path": [
+          [
+            1,
+            2,
+            1
+          ],
+          [
+            2,
+            2,
+            1
+          ],
+          [
+            2,
+            3,
+            1
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "group": null,
+        "id": 6,
+        "keys": [],
+        "path": [
+          [
+            3,
+            1,
+            3
+          ],
+          [
+            3,
+            0,
+            3
+          ],
+          [
+            3,
+            0,
+            2
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "group": null,
+        "id": 7,
+        "keys": [],
+        "path": [
+          [
+            3,
+            3,
+            3
+          ],
+          [
+            3,
+            2,
+            3
+          ],
+          [
+            2,
+            2,
+            3
+          ],
+          [
+            2,
+            1,
+            3
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      }
+    ],
+    "dimensions": [
+      4,
+      4,
+      4
+    ],
+    "exits": [],
+    "rules": {
+      "hint": 3,
+      "restricted": false,
+      "reverse": 0,
+      "undo": 5
+    }
+  },
+  "mistake_target": 0,
+  "number": 10,
+  "optimal": true,
+  "reference": [
+    {
+      "id": 7,
+      "kind": 0
+    },
+    {
+      "id": 6,
+      "kind": 0
+    },
+    {
+      "id": 5,
+      "kind": 0
+    },
+    {
+      "id": 4,
+      "kind": 0
+    },
+    {
+      "id": 3,
+      "kind": 0
+    },
+    {
+      "id": 2,
+      "kind": 0
+    },
+    {
+      "id": 1,
+      "kind": 0
+    }
+  ],
+  "reverse_target": 0,
+  "seed": 1900,
+  "version": 1
+}
