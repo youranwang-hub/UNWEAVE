@@ -6,11 +6,12 @@
 namespace unweave {
 struct LabAnalysis {AlgorithmTrace trace;SolveResult solve;std::optional<GenerationResult> generation;};
 class AlgorithmLab {
- LevelDefinition initial_;GameController game_;std::future<LabAnalysis> pending_;
+ std::optional<GameState> source_;LevelDefinition initial_;GameController game_;std::future<LabAnalysis> pending_;
  std::optional<LabAnalysis> analysis_;std::size_t cursor_=0,action_=0;bool events_auto_=false,solution_auto_=false;double clock_=0;
 public:
  explicit AlgorithmLab(LevelDefinition level):initial_(std::move(level)),game_(initial_){}
  void load(LevelDefinition level);
+ void load(const GameState& state);
  bool analyze(bool force_search=false);
  bool generate(std::uint32_t seed);
  void update(float seconds);
@@ -26,6 +27,7 @@ public:
  const AlgorithmEvent* event()const{return analysis_&&cursor_>0?&analysis_->trace.events[cursor_-1]:nullptr;}
  std::size_t cursor()const{return cursor_;}
  std::size_t action_cursor()const{return action_;}
+ GameState source_state()const{return source_.value_or(GameState(initial_));}
  const LevelDefinition& initial()const{return initial_;}
 private:void reset_state();
 };

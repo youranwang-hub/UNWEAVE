@@ -21,6 +21,16 @@ int main(){try{
   while(lab.step_solution()){lab.update(100);check(lab.game().state().consistent(),"Operation state inconsistent");}
   check(lab.game().complete(),"Lab solution did not clear scene");check(original.consistent()&&!original.arrow(original.level().arrows[0].id).removed,"Lab changed source state");
  }
+ // Remaining-state handoff must retain removed arrows, orientation and budget.
+ GameController challenge(levels[10].level);auto plan=Solver::solve(challenge.state());
+ check(!plan.actions.empty(),"No challenge action");const auto first=plan.actions.front();
+ check(first.kind==ActionKind::Reverse?challenge.reverse(first.arrow_id):challenge.request_extract(first.arrow_id),"Challenge action failed");challenge.update(100);
+ const auto before=challenge.snapshot();AlgorithmLab remaining(levels[0].level);remaining.load(challenge.state());check(remaining.analyze(),"Remaining analysis start");wait(remaining);
+ check(replay_solution(challenge.state(),remaining.analysis()->solve.actions),"Remaining solution mismatch");
+ while(remaining.step_solution())remaining.update(100);check(remaining.game().complete(),"Remaining replay failed");
+ remaining.reset();check(remaining.game().state().reverse_remaining()==challenge.state().reverse_remaining(),"Remaining budget reset");
+ for(const auto& arrow:challenge.state().level().arrows){check(remaining.game().state().arrow(arrow.id).removed==challenge.state().arrow(arrow.id).removed,"Removed arrow resurrected");check(remaining.game().state().arrow(arrow.id).reversed==challenge.state().arrow(arrow.id).reversed,"Orientation lost");}
+ check(challenge.snapshot().actions.size()==before.actions.size(),"Analysis mutated challenge history");
  GenerationConfig c;c.dimensions={4,4,4};c.min_length=3;c.max_length=7;c.target_fill=.4;c.turn_probability=.7;auto plain=LevelGenerator::generate(c,301);AlgorithmTrace generated;GenerationResult traced;{TraceScope scope(generated);traced=LevelGenerator::generate(c,301);}check(plain.status==traced.status&&plain.level->arrows.size()==traced.level->arrows.size(),"Generation observer changes result");
  std::size_t accepted=0;for(const auto& e:generated.events)if(e.kind==TraceKind::GenerationAccepted){LevelDefinition prefix;prefix.dimensions=c.dimensions;prefix.arrows=e.generated;check(MovementEngine::simulate(GameState(prefix),e.arrow_id).success,"Accepted event invalid");++accepted;}check(accepted==traced.level->arrows.size(),"Insertion events missing");
  AlgorithmTrace bounded;bounded.max_events=1;{TraceScope scope(bounded);check(Solver::solve(GameState(levels[10].level)).status==SolveStatus::SOLVED,"Bounded trace interrupted solver");}check(bounded.events.size()==1&&bounded.truncated,"Trace storage unbounded");

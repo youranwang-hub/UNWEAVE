@@ -32,7 +32,7 @@ namespace unweave::view {
 
 namespace {
 
-enum class Screen { Main, Chapters, Levels, Infinite, Settings, Playing, Paused, Complete, Loading, Lab };
+enum class Screen { Main, Chapters, Levels, Infinite, Settings, Playing, Paused, Complete, Loading, Lab, Overview };
 
 const char* chapters[]={"初见空间","交错迷宫","逆转循环","共生秩序","空间边界"};
 
@@ -112,8 +112,9 @@ int run_game(int argc,char** argv){
     if(argc>2 && std::string(argv[1])=="--export-showcases"){export_showcases(std::filesystem::u8path(argv[2]));return 0;}
 
     const bool presentation_smoke=argc>1 && std::string(argv[1])=="--presentation-smoke";
+    const bool unified_smoke=argc>1 && std::string(argv[1])=="--unified-smoke";
     const bool lab_smoke=argc>1 && std::string(argv[1])=="--lab-smoke";
-    const bool smoke=presentation_smoke||lab_smoke||(argc>1 && std::string(argv[1])=="--smoke");
+    const bool smoke=unified_smoke||presentation_smoke||lab_smoke||(argc>1 && std::string(argv[1])=="--smoke");
 
     const auto executable=std::filesystem::path(GetApplicationDirectory());
 
@@ -136,7 +137,7 @@ int run_game(int argc,char** argv){
     #ifdef _WIN32
     ImmAssociateContext(GetWindowHandle(),nullptr);
 #endif
-    load_ui_font(executable);AudioDirector audio;ui_feedback=[&]{audio.play(Cue::Select);};
+    load_ui_font(executable);AudioDirector audio(executable/"data"/"audio"/"gymnopedie-no-1.mp3");ui_feedback=[&]{audio.play(Cue::Select);};
 
     SetWindowMinSize(1100,760);SetExitKey(KEY_NULL);SetTargetFPS(smoke?0:60);
 
@@ -149,7 +150,7 @@ int run_game(int argc,char** argv){
 
     Parameters parameters;BackgroundJob job;GameController game;LevelRecord current;CameraController camera(game.state().level().dimensions);SceneRenderer renderer;
 
-    std::size_t cycle=0;Vector2 last_mouse{};std::string notice=warning;int frame=0;int lab_phase=0;bool smoke_ok=true;float shown_progress=0,complete_age=0;bool presentation_cleared=false;
+    std::size_t cycle=0;Vector2 last_mouse{};std::string notice=warning;int frame=0;int lab_phase=0;bool smoke_ok=true;float shown_progress=0,complete_age=0;bool presentation_cleared=false;bool lab_return_play=false;
 
     auto begin=[&](LevelRecord record,bool mainline){job.cancel();current=std::move(record);campaign_mode=mainline;game=GameController(current.level);game.targets(current.reverse_target,current.mistake_target);camera=CameraController(current.level.dimensions);reverse_mode=false;awarded=false;notice.clear();shown_progress=0;complete_age=0;screen=Screen::Playing;};
 
@@ -168,7 +169,7 @@ int run_game(int argc,char** argv){
 
             else if(result->generation){
 
-                if(result->generation->status==GenerationStatus::Success){begin(generated_record(*result->generation),false);save();}
+                if(result->generation->status==GenerationStatus::Success){begin(generated_record(*result->generation),false);save();game.pause(true);screen=Screen::Overview;}
 
                 else{notice=result->generation->status==GenerationStatus::InvalidConfig?"生成参数无效，请调整参数。":result->generation->status==GenerationStatus::AttemptLimit?"达到候选尝试上限，请更换种子或调整参数。":"候选未通过质量或可解性验证，请更换种子或调整参数。";screen=Screen::Infinite;}
 
@@ -231,7 +232,7 @@ int run_game(int argc,char** argv){
 
         }
 
-        if(smoke&&!lab_smoke&&!presentation_smoke){
+        if(smoke&&!unified_smoke&&!lab_smoke&&!presentation_smoke){
 
             if(frame==1){smoke_ok&=campaign.size()==25;if(!campaign.empty())begin(campaign[0],true);}
 
@@ -267,9 +268,19 @@ int run_game(int argc,char** argv){
             if(game.complete()&&frame>110)presentation_cleared=true;
             if(frame==850)screen=Screen::Infinite;
             if(frame==900){screen=Screen::Main;settings.dark=false;}
-            if(frame==1000){smoke_ok&=presentation_cleared&&audio.ready()&&audio.resources_valid()&&audio.blocks()>0&&audio.played()>=6;std::cout<<"presentation_smoke passed="<<smoke_ok<<" audio_ready="<<audio.ready()<<" audio_resources="<<audio.resources_valid()<<" music_blocks="<<audio.blocks()<<" cues="<<audio.played()<<" completed="<<presentation_cleared<<'\n';break;}
+            if(frame==1000){smoke_ok&=presentation_cleared&&audio.ready()&&audio.resources_valid()&&audio.music_seconds()>180&&audio.blocks()>0&&audio.played()>=6;std::cout<<"presentation_smoke passed="<<smoke_ok<<" audio_ready="<<audio.ready()<<" audio_resources="<<audio.resources_valid()<<" music_updates="<<audio.blocks()<<" cues="<<audio.played()<<" completed="<<presentation_cleared<<'\n';break;}
         }
 
+        if(unified_smoke){
+            if(frame==1){begin(showcases.at(0),false);game.pause(true);screen=Screen::Overview;}
+            if(frame==8){lab.load(game.state());lab_return_play=false;lab.model().analyze();screen=Screen::Lab;}
+            if(frame>8&&!lab.model().busy()&&lab.model().analysis()){
+                if(!lab.model().game().complete()){if(!lab.model().game().busy())lab.model().step_solution();}
+                else if(lab_phase==0){screen=Screen::Overview;lab_phase=1;}
+                else if(lab_phase++>10){smoke_ok=game.snapshot().actions.empty();std::cout<<"unified_lab_smoke passed="<<smoke_ok<<" overview_analysis_replay_return=1\n";break;}
+            }
+            if(frame>4000){smoke_ok=false;break;}
+        }
         if(lab_smoke){
             if(frame==1)SetWindowSize(1100,760);
             if(frame==2)SetWindowSize(1600,900);
@@ -314,24 +325,21 @@ int run_game(int argc,char** argv){
 
             DrawText("在交错之中，寻找秩序",68,177,19,ink);
 
-            if(control(65,240,350,"主线闯关",campaign.size()==25))screen=Screen::Chapters;
+            if(control(65,240,350,"主线闯关 CAMPAIGN",campaign.size()==25))screen=Screen::Chapters;
 
-            if(control(65,298,350,"无限解构"))screen=Screen::Infinite;
+            if(control(65,298,350,"解构实验室 LABORATORY"))screen=Screen::Infinite;
 
             if(control(65,356,350,"继续游戏",saved.has_value())){current=saved->record;campaign_mode=saved->campaign;game=GameController::restore(saved->snapshot);game.pause(false);camera=CameraController(current.level.dimensions);awarded=game.complete();screen=Screen::Playing;}
 
-            if(control(65,414,350,"算法实验室")){lab.load(current.level.arrows.empty()?preview.state().level():current.level);screen=Screen::Lab;notice.clear();}
+            DrawText("空间创造 · 自由挑战 · 算法分析 · 解构报告",65,422,16,ink);
 
             if(control(65,472,166,"设置"))screen=Screen::Settings;
 
             if(control(249,472,166,"退出"))break;
 
-            DrawText("空间习作 / 固定种子展示",65,570,18,ink);
-
-            for(int i=0;i<static_cast<int>(showcases.size());++i)if(control(65+i*120.0f,605,110,"习作 "+std::to_string(i+1))){begin(showcases[i],false);save();}
 
         }else if(screen==Screen::Lab){
-            if(lab.draw(dt,settings.dark)){screen=Screen::Main;notice.clear();}
+            if(lab.draw(dt,settings.dark)){screen=lab_return_play?Screen::Playing:Screen::Overview;game.pause(!lab_return_play);notice.clear();}
         }else if(screen==Screen::Chapters){
 
             for(int i=0;i<5;++i)if(control(80,165.0f+i*62,440,std::to_string(i+1)+"  "+chapters[i],progress.unlocked(i*5))){chapter=i;screen=Screen::Levels;}
@@ -348,8 +356,18 @@ int run_game(int argc,char** argv){
 
             if(control(80,520,200,"章节选择"))screen=Screen::Chapters;
 
+        }else if(screen==Screen::Overview){
+            DrawText("解构实验室 · 空间概览",50,135,28,ink);
+            const auto d=current.level.dimensions;
+            DrawText(("种子 "+std::to_string(current.seed)+" · 尺寸 "+std::to_string(d.x)+" × "+std::to_string(d.y)+" × "+std::to_string(d.z)+" · 箭头 "+std::to_string(current.level.arrows.size())).c_str(),50,182,20,ink);
+            camera.orbit({dt*6,0});game_view.draw(renderer,game,camera.camera(),{440,230,float(width-470),float(height-280)},0,xray,settings.dark,true);
+            if(control(50,250,350,"自由挑战 / 继续挑战")){game.pause(false);screen=Screen::Playing;}
+            if(control(50,315,350,"算法分析与解构报告",!lab.model().busy())){lab.load(game.state());lab_return_play=false;screen=Screen::Lab;}
+            if(control(50,380,350,"创造下一个空间"))screen=Screen::Infinite;
+            if(control(50,445,350,"返回主菜单"))back();
         }else if(screen==Screen::Infinite){
 
+            DrawText("解构实验室 · 空间创造",50,95,24,ink);
             const char* difficulties[]={"入门","普通","困难","专家"};
 
             for(int i=0;i<4;++i)if(control(50.0f+i*210,145,195,difficulties[i]))parameters.preset(i);
@@ -378,6 +396,10 @@ int run_game(int argc,char** argv){
 
             if(control(50,660,200,"返回"))back();
 
+
+            for(int i=0;i<static_cast<int>(showcases.size());++i)if(control(300+i*120.0f,660,110,"习作 "+std::to_string(i+1))){begin(showcases[i],false);save();game.pause(true);screen=Screen::Overview;}
+
+
         }else if(screen==Screen::Loading){
 
             DrawText("正在生成并验证可解结构…",80,200,24,ink);
@@ -390,7 +412,10 @@ int run_game(int argc,char** argv){
             volume_slider({590,230,float(width-660),50},"背景音乐",settings.music_volume);
             volume_slider({590,330,float(width-660),50},"操作音效",settings.sound_volume);
             if(control(590,430,220,"试听音效"))audio.play(Cue::Unlock);
-            DrawText(audio.ready()?"原创环境音乐与柔和提示音":"音频设备不可用，当前静音",590,500,18,theme.muted);
+            DrawText(!audio.ready()?"音频设备不可用，当前静音":audio.piano_loaded()?"钢琴背景音乐 · 柔和提示音":"背景音乐加载失败；提示音仍可使用",590,485,18,theme.muted);
+            DrawText("Gymnopedie No. 1 · Kevin MacLeod",590,515,16,theme.muted);
+            DrawText("incompetech.com · CC BY 4.0",590,540,16,theme.muted);
+            if(control(590,575,290,"音乐来源与授权"))OpenURL("https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100787");
             DrawText("两个音量独立保存；拖动滑块可实时试听。",590,535,16,theme.muted);
 
 
@@ -406,7 +431,7 @@ int run_game(int argc,char** argv){
 
         }else if(screen==Screen::Playing){
 
-            DrawText((campaign_mode?std::string(chapters[current.chapter])+" · 关卡 "+std::to_string(current.number):"无限模式 · 种子 "+std::to_string(current.seed)).c_str(),30,65,20,ink);
+            DrawText((campaign_mode?std::string(chapters[current.chapter])+" · 关卡 "+std::to_string(current.number):"解构实验室 · 种子 "+std::to_string(current.seed)).c_str(),30,65,20,ink);
 
             if(control(width-245.0f,48,215,"暂停 / Esc")){game.pause(true);screen=Screen::Paused;save();}
             const auto resources="反向 "+std::to_string(game.state().reverse_remaining())+"  提示 "+std::to_string(game.state().hint_remaining())+"  撤销 "+std::to_string(game.state().undo_remaining());
@@ -434,6 +459,7 @@ int run_game(int argc,char** argv){
 
             if(control(755,static_cast<float>(height-110),160,"重置")){auto r=current;begin(r,campaign_mode);save();}
 
+            if(!campaign_mode&&control(width-250.0f,590,220,"分析当前剩余空间",!game.busy()&&!job.running()&&!lab.model().busy())){game.pause(true);lab.load(game.state());lab_return_play=true;screen=Screen::Lab;}
             if(control(width-250.0f,540,220,"复制种子"))SetClipboardText(std::to_string(current.seed).c_str());
 
             DrawText((job.running()?"正在后台求解…":game.message()).c_str(),30,height-55,19,ink);

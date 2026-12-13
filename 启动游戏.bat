@@ -22,6 +22,11 @@ if not exist "%GAME_DIR%\data\fonts\glyphs.txt" (
     pause
     exit /b 1
 )
+if not exist "%GAME_DIR%\data\audio\gymnopedie-no-1.mp3" (
+    echo Piano music missing. Rebuild the Release target to copy audio resources.
+    pause
+    exit /b 1
+)
 start "" /D "%GAME_DIR%" "%GAME_DIR%\unweave_game.exe"
 if errorlevel 1 (
     echo Failed to start UNWEAVE.

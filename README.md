@@ -17,10 +17,10 @@
 ## 当前功能
 
 - 主线5章25关，顺序解锁、最高星级记录、有限反向/提示/撤销、暂停、重开、继续存档。
-- 无限模式：四档预设、自定义参数、种子输入/复制、真实可解性验证及质量筛选。高质量候选可能生成失败，允许换种子。
+- 解构实验室 · 空间创造：四档预设、自定义参数、种子输入/复制、真实可解性验证及质量筛选。高质量候选可能生成失败，允许换种子。
 - 三个展示关卡：主菜单“习作1/2/3”，种子105、112、126。
-- 实验室：真实拓扑/0-1 BFS事件、依赖图联动、deque、占用数组、生成回放、单步与自动求解；不写正式游戏进度。
-- 连续管道动画、双主题、特殊机制标记、粒子、原创程序合成音频及独立音量。
+- 解构实验室 · 算法分析：基于同一空间及当前剩余状态展示真实拓扑/0-1 BFS事件、依赖图联动、deque、占用数组、解操作回放与解构报告；不回写自由挑战进度。
+- 连续管道动画、双主题、特殊机制标记、粒子、免费署名授权钢琴音乐、原创柔和提示音及独立音量。
 
 **仍有边界**：中文字体未随仓库提供；透明排序为对象级；无阴影贴图；搜索有规模/时间限制；后台取消不是强制终止；全新机器的端到端安装尚需团队确认。详见HANDOVER。
 
@@ -111,15 +111,16 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## 验证与协作
 
-2026-12-07文档梳理时重新运行现有Release产物：**45/45 CTest通过，4.32秒**。本次未做干净机器构建或重新验证全部图形交互。上一开发阶段记录无图形43/43及三种图形冒烟通过；不能把历史结果当作每台新机器已通过。
+本次模式合并与音频优化已执行 Release 构建、45/45 CTest、统一实验室图形冒烟、原实验室冒烟及音频表现冒烟。验证基于当前 Windows 开发环境，尚未做干净机器安装与人工完整点击验收；不能把自动化结果当作每台新机器已通过。
 
 ```powershell
 .\build-game\Release\unweave_game.exe --smoke
 .\build-game\Release\unweave_game.exe --lab-smoke
+.\build-game\Release\unweave_game.exe --unified-smoke
 .\build-game\Release\unweave_game.exe --presentation-smoke
 ```
 
-冒烟创建真实图形/音频环境，使用独立测试存档目录，不是普通无窗口CTest。完整矩阵见[TEST_PLAN](docs/TEST_PLAN.md)。团队仓库为 https://github.com/youranwang-hub/UNWEAVE.git ，交接基准标签为`v0.8.0-baseline`。克隆、分支与PR流程见[CONTRIBUTING](CONTRIBUTING.md)。基线准备不修改游戏功能。
+冒烟创建真实图形/音频环境，使用独立测试存档目录，不是普通无窗口CTest。完整矩阵见[TEST_PLAN](docs/TEST_PLAN.md)。团队仓库为 https://github.com/youranwang-hub/UNWEAVE.git ，交接基准标签为`v0.8.0-baseline`。克隆、分支与PR流程见[CONTRIBUTING](CONTRIBUTING.md)。该标签保留团队协作前版本，当前 main 在其后继续演进。
 
 ## 获取团队基线
 
@@ -132,3 +133,13 @@ git switch -c feat/<issue-id>-<topic> origin/feature/level-generator
 ```
 
 最后一行须替换个人分支名，并按自己的任务选择algorithm-lab、ui-polish、campaign或level-generator方向。修改后执行测试、提交并推送自己的分支，创建PR；不要直接改写main或移动基线标签。
+
+
+### 解构实验室统一流程
+
+进入「解构实验室」配置参数并生成，经过真实引擎验证后查看空间概览，选择自由挑战或算法分析。挑战右侧可随时分析当前剩余空间（动画或后台任务结束后可用）。工作台中的算法过程和解操作在副本上回放；返回继续原挑战，资源与撤销记录不受分析影响。「解构报告」提供剩余空间指标及实际求解统计，返回概览可创造下一个空间。
+
+
+### 背景音乐
+
+钢琴曲《Gymnopedie No. 1》，Erik Satie 作曲、Kevin MacLeod 编配与演奏（incompetech.com），按 CC BY 4.0 使用。来源、授权链接及播放处理说明见 [音乐署名](data/audio/CREDITS.md)。设置中可分别调节背景音乐与提示音。

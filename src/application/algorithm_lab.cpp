@@ -2,10 +2,11 @@
 #include <chrono>
 #include <algorithm>
 namespace unweave {
-void AlgorithmLab::reset_state(){game_=GameController(initial_);if(analysis_&&analysis_->generation){auto empty=initial_;empty.arrows.clear();game_=GameController(empty);}cursor_=action_=0;pause();clock_=0;}
-void AlgorithmLab::load(LevelDefinition level){if(busy())return;initial_=std::move(level);analysis_.reset();reset_state();}
-bool AlgorithmLab::analyze(bool force_search){if(busy())return false;reset_state();auto state=GameState(initial_);pending_=std::async(std::launch::async,[state,force_search]{LabAnalysis r;TraceScope scope(r.trace);r.solve=force_search?StateSearchSolver::solve(state):Solver::solve(state);return r;});return true;}
-bool AlgorithmLab::generate(std::uint32_t seed){if(busy())return false;pause();pending_=std::async(std::launch::async,[seed]{LabAnalysis r;TraceScope scope(r.trace);GenerationConfig c;c.dimensions={4,4,4};c.min_length=3;c.max_length=7;c.target_fill=0.4;c.turn_probability=0.7;r.generation=LevelGenerator::generate(c,seed);return r;});return true;}
+void AlgorithmLab::reset_state(){game_=source_?GameController::inspection(*source_):GameController(initial_);if(analysis_&&analysis_->generation){auto empty=initial_;empty.arrows.clear();game_=GameController(empty);}cursor_=action_=0;pause();clock_=0;}
+void AlgorithmLab::load(LevelDefinition level){if(busy())return;source_.reset();initial_=std::move(level);analysis_.reset();reset_state();}
+void AlgorithmLab::load(const GameState& state){if(busy())return;source_=state;initial_=state.level();analysis_.reset();reset_state();}
+bool AlgorithmLab::analyze(bool force_search){if(busy())return false;reset_state();auto state=source_.value_or(GameState(initial_));pending_=std::async(std::launch::async,[state,force_search]{LabAnalysis r;TraceScope scope(r.trace);r.solve=force_search?StateSearchSolver::solve(state):Solver::solve(state);return r;});return true;}
+bool AlgorithmLab::generate(std::uint32_t seed){if(busy())return false;source_.reset();pause();pending_=std::async(std::launch::async,[seed]{LabAnalysis r;TraceScope scope(r.trace);GenerationConfig c;c.dimensions={4,4,4};c.min_length=3;c.max_length=7;c.target_fill=0.4;c.turn_probability=0.7;r.generation=LevelGenerator::generate(c,seed);return r;});return true;}
 void AlgorithmLab::update(float seconds){
  if(pending_.valid()&&pending_.wait_for(std::chrono::seconds(0))==std::future_status::ready){analysis_=pending_.get();if(analysis_->generation){auto& events=analysis_->trace.events;events.erase(std::remove_if(events.begin(),events.end(),[](const auto& e){return e.kind!=TraceKind::GenerationAttempt&&e.kind!=TraceKind::GenerationAccepted;}),events.end());}if(analysis_->generation&&analysis_->generation->level)initial_=*analysis_->generation->level;reset_state();}
  game_.update(seconds);clock_+=seconds;
@@ -35,7 +36,7 @@ bool AlgorithmLab::step_solution(){
  const bool solved=analysis_->generation?analysis_->generation->status==GenerationStatus::Success:analysis_->solve.status==SolveStatus::SOLVED;
  if(!solved||action_>=actions.size())return false;
  // A verified solution always starts at its original state, independent of inspection cursor.
- if(action_==0){game_=GameController(initial_);cursor_=0;}
+ if(action_==0){game_=source_?GameController::inspection(*source_):GameController(initial_);cursor_=0;}
  const auto a=actions[action_];bool applied=a.kind==ActionKind::Reverse?game_.reverse(a.arrow_id):game_.request_extract(a.arrow_id);
  if(applied)++action_;return applied;
 }

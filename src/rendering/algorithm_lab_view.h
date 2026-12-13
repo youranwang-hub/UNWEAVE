@@ -8,6 +8,7 @@ class AlgorithmLabView {
 public:
  explicit AlgorithmLabView(LevelDefinition level):lab_(level),camera_(level.dimensions),camera_dimensions_(level.dimensions){}
  void load(LevelDefinition level){if(lab_.busy())return;lab_.load(level);camera_=CameraController(level.dimensions);camera_dimensions_=level.dimensions;selected_=0;page_=0;fingerprint_.clear();}
+ void load(const GameState& state){if(lab_.busy())return;lab_.load(state);camera_=CameraController(state.level().dimensions);camera_dimensions_=state.level().dimensions;selected_=0;page_=0;fingerprint_.clear();}
  void examples(std::vector<LevelDefinition> levels){examples_=std::move(levels);}
  bool draw(float dt,bool dark); // true: return to main menu
  void release(){viewport_.release();}

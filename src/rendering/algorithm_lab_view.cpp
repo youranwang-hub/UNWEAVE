@@ -13,7 +13,7 @@ const char* kind(TraceKind k){switch(k){case TraceKind::TopologyReady:return "�
 void AlgorithmLabView::refresh_graph(){std::string f;for(auto a:lab_.game().state().arrows())f+=a.removed?'x':(a.reversed?'r':'o');for(const auto& a:lab_.game().state().level().arrows){f+=std::to_string(a.id);for(auto p:a.path)f+=point(p);}if(f!=fingerprint_){graph_=DependencyGraph::build(lab_.game().state());fingerprint_=f;}}
 bool AlgorithmLabView::draw(float dt,bool dark){
  lab_.update(dt);auto dimensions=lab_.initial().dimensions;if(dimensions!=camera_dimensions_){camera_=CameraController(dimensions);camera_dimensions_=dimensions;}refresh_graph();int width=GetScreenWidth(),height=GetScreenHeight();const auto ink=theme.ink;
- const char* exampleNames[]={"普通示例","反向示例","复合示例"};for(int i=0;i<int(examples_.size())&&i<3;++i)if(control(370.0f+i*130,67,120,exampleNames[i],!lab_.busy())){load(examples_[i]);force_search_=i>0;}
+ DrawText("解构实验室 · 算法分析工作台",20,75,22,ink);
  if(control(width-230.0f,67,200,xray_?"透视：开":"透视：关"))xray_=!xray_;
  refresh_graph();
  Rectangle area{20,145,float(width)*0.48f-25,float(height)*0.43f};bool inScene=CheckCollisionPointRec(GetMousePosition(),area);
@@ -36,7 +36,7 @@ bool AlgorithmLabView::draw(float dt,bool dark){
   if(graph_->ids().size()>18){if(control(width*0.52f,height*0.54f,120,"图上一页"))page_=std::max(0,page_-1);if(control(width*0.52f+130,height*0.54f,120,"图下一页"))page_=std::min(int((graph_->ids().size()-1)/18),page_+1);DrawText("跨页边请查看完整邻接表",int(width*0.52f+270),int(height*0.54f)+10,14,ink);}
   DrawText(("绿色：物理  棕色：逻辑  独立约束："+std::to_string(graph_->constraints().size())).c_str(),int(width*0.52f),int(height*0.51f),15,ink);
  }
- float top=height*0.61f;const char* tabs[]={"坐标 / 双端队列","占用数组","邻接表 / 入度","搜索队列","生成统计"};
+ float top=height*0.61f;const char* tabs[]={"坐标 / 双端队列","占用数组","邻接表 / 入度","搜索队列","解构报告"};
  for(int i=0;i<5;++i)if(control(20+i*(width-40)/5.0f,top,(width-50)/5.0f,tabs[i])){tab_=i;scroll_=0;}
  float dataTop=top+43;int dataBottom=height-120;std::vector<std::string> lines;
  const auto event=lab_.event();
@@ -53,7 +53,13 @@ bool AlgorithmLabView::draw(float dt,bool dark){
   if(event&&!event->indegrees.empty()){std::string row="记录中的剩余入度：";for(std::size_t i=0;i<event->indegrees.size();++i)row+=std::to_string(event->node_ids[i])+":"+std::to_string(event->indegrees[i])+" ";lines.push_back(row);row="Kahn就绪队列（前→后）：";for(int id:event->ready)row+=std::to_string(id)+" ";lines.push_back(row);}
   for(std::size_t i=0;i<graph_->ids().size();++i){std::string row=std::to_string(graph_->ids()[i])+" [组成员 ";for(int id:graph_->groups()[i])row+=std::to_string(id)+" ";row+="] 入度="+std::to_string(graph_->indegrees()[i])+" → ";for(auto j:graph_->adjacency()[i])row+=std::to_string(graph_->ids()[j])+" ";lines.push_back(row);}
  }else if(tab_==3){if(lab_.analysis()&&!lab_.analysis()->generation){const auto& solved=lab_.analysis()->solve;lines.push_back("最终统计：已访问="+std::to_string(solved.visited_nodes)+" 展开="+std::to_string(solved.expanded_nodes)+" 队列峰值="+std::to_string(solved.peak_queue));}if(event){lines.push_back(std::string(kind(event->kind))+" · 代价="+std::to_string(event->cost)+" · 已访问="+std::to_string(event->visited)+" · 队列规模="+std::to_string(event->queue_size));if(event->kind==TraceKind::SearchRelax)lines.push_back("箭头 "+std::to_string(event->arrow_id)+(event->action==0?" 抽离 / 代价0 / 入队前端":" 反向 / 代价1 / 入队后端"));lines.push_back("当前 removed=0x"+bits(event->state.removed)+" reversed=0x"+bits(event->state.reversed));for(const auto& q:event->queue)lines.push_back("队首→ removed=0x"+bits(q.removed)+" reversed=0x"+bits(q.reversed)+" 代价="+std::to_string(q.cost));if(event->queue_size>event->queue.size())lines.push_back("队列仅展示前32项，真实总规模见上方。");}else lines.push_back("选择0-1 BFS分析，然后单步回放真实搜索事件。");
- }else if(tab_==4){const auto& a=lab_.analysis();if(a&&a->generation){auto& g=*a->generation;lines.push_back("种子="+std::to_string(g.seed)+" 尝试="+std::to_string(g.attempts)+" 路径拒绝="+std::to_string(g.path_rejections)+" 运动拒绝="+std::to_string(g.motion_rejections));lines.push_back("回溯="+std::to_string(g.backtracks)+" 耗时(ms)="+std::to_string(g.elapsed_ms));lines.push_back(g.status==GenerationStatus::Success?"参考解已经真实引擎完整回放验证":"生成失败，未发布部分关卡");if(event)lines.push_back(std::string(kind(event->kind))+" 尝试="+std::to_string(event->attempt));}else lines.push_back("随机生成后可逐步观察候选尝试和通过验证的插入事件。");}
+ }else if(tab_==4){
+ const auto source=lab_.source_state();const auto m=DifficultyEvaluator::evaluate(source);
+ lines.push_back("分析对象：进入工作台时的真实剩余空间（回放不改变自由挑战）");
+ lines.push_back("剩余箭头="+std::to_string(m.arrow_count)+" 填充率="+std::to_string(m.fill_ratio)+" 依赖边="+std::to_string(m.dependency_edges));
+ lines.push_back("平均长度="+std::to_string(m.average_length)+" 平均转折="+std::to_string(m.average_turns)+" 可抽离比例="+std::to_string(m.initially_removable_ratio));
+ if(lab_.analysis()&&!lab_.analysis()->generation){const auto& r=lab_.analysis()->solve;lines.push_back(r.status==SolveStatus::SOLVED?"真实引擎验证可解":r.status==SolveStatus::UNSOLVABLE?"当前预算内已证明无解":"搜索达到限制，结论未知");lines.push_back("操作数="+std::to_string(r.actions.size())+" 访问节点="+std::to_string(r.visited_nodes)+" 队列峰值="+std::to_string(r.peak_queue)+" 耗时(ms)="+std::to_string(r.elapsed_ms));}
+ const auto& a=lab_.analysis();if(a&&a->generation){auto& g=*a->generation;lines.push_back("种子="+std::to_string(g.seed)+" 尝试="+std::to_string(g.attempts)+" 路径拒绝="+std::to_string(g.path_rejections)+" 运动拒绝="+std::to_string(g.motion_rejections));lines.push_back("回溯="+std::to_string(g.backtracks)+" 耗时(ms)="+std::to_string(g.elapsed_ms));lines.push_back(g.status==GenerationStatus::Success?"参考解已经真实引擎完整回放验证":"生成失败，未发布部分关卡");if(event)lines.push_back(std::string(kind(event->kind))+" 尝试="+std::to_string(event->attempt));}else lines.push_back("随机生成后可逐步观察候选尝试和通过验证的插入事件。");}
  if(CheckCollisionPointRec(GetMousePosition(),{20,dataTop,float(width-40),float(dataBottom-dataTop)}))scroll_=std::max(0,scroll_-int(GetMouseWheelMove()));scroll_=std::min(scroll_,std::max(0,int(lines.size())-3));
  BeginScissorMode(20,int(dataTop),width-290,std::max(1,dataBottom-int(dataTop)));for(int i=scroll_;i<int(lines.size());++i)DrawText(lines[i].c_str(),25,int(dataTop)+5+(i-scroll_)*24,16,ink);EndScissorMode();
  const auto& a=lab_.analysis();std::string status=lab_.busy()?"后台计算中…":"就绪";if(a){status="事件 "+std::to_string(lab_.cursor())+"/"+std::to_string(a->trace.events.size());if(a->trace.truncated)status+="（记录达到上限，算法结果仍完整）";status+="  耗时(ms) "+std::to_string(a->generation?a->generation->elapsed_ms:a->solve.elapsed_ms);if(!a->generation)status+=a->solve.status==SolveStatus::SOLVED?" · 已验证可解":a->solve.status==SolveStatus::UNSOLVABLE?" · 已证明无解":" · 达到限制，结论未知";}DrawText(status.c_str(),20,height-112,15,ink);
@@ -65,9 +71,9 @@ bool AlgorithmLabView::draw(float dt,bool dark){
  if(control(500,y,110,"解操作单步",!lab_.busy()&&!lab_.game().busy()&&a.has_value())){lab_.pause();lab_.step_solution();}
  if(control(620,y,110,"自动求解",!lab_.busy()&&a.has_value()))lab_.play_solution();
  if(control(740,y,95,"重置",!lab_.busy()))lab_.reset();
- if(control(845,y,110,"随机生成",!lab_.busy())){lab_.generate(++seed_);tab_=4;}
+ if(control(845,y,110,"解构报告")){tab_=4;scroll_=0;}
  if(control(965,y,110,"返回")){lab_.pause();return true;}
- DrawText("实验室使用独立副本，不写入游戏进度。数据区滚轮滚动。X切换透视。",20,height-28,14,ink);
+ DrawText("回放使用当前空间副本；返回继续挑战。数据区滚轮滚动。X切换透视。",20,height-28,14,ink);
  return false;
 }
 }

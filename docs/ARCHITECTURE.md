@@ -79,13 +79,13 @@ simulate用临时deque沿固定头方向推进，先算所有成员新身体/同
 | snapshot/restore | 重放动作构造历史并核对状态；不能直接信任JSON中的资源/状态 |
 | inspection | 为实验室展示已观察的分支状态，不允许替代正式操作提交 |
 | BackgroundJob::start/poll/cancel | 一次一个future，非阻塞poll；cancel只丢弃结果；工作捕获副本，不捕获UI可变对象 |
-| AlgorithmLab::analyze/generate | 独立后台任务，结果后重置回放；step_event与step_solution是不同模式 |
+| AlgorithmLab::load/analyze/generate | load(GameState)捕获当前剩余状态；分析在后台执行，结果回到该基准；step_event与step_solution分离。generate为保留的底层追踪/回归接口，当前UI统一从参数页创建空间 |
 | TraceScope / AlgorithmTrace | 线程局部可选观察，最多2048事件、队列前32项；只限展示存储，不截停求解 |
 | SceneViewport::draw/ray/fitted | RenderTexture与投影/拾取同逻辑尺寸；负纹理高度翻转；resize重建；关闭GL前release |
 | SceneRenderer / ArrowRenderer | 管道、轮廓、标记、透明和粒子；视觉不改整数占用 |
 | CameraController / MousePicker | yaw/pitch/distance/target，限俯仰；局部射线按几何命中距离排序 |
 | theme.h / visual_style.h | 双主题、中文字体、公共按钮与几何材质参数；不能把raylib类型传入Core |
-| AudioDirector | 六类原创合成cue、独立音乐AudioStream增益；资源在音频上下文关闭前释放 |
+| AudioDirector | 六类原创柔和合成cue、MP3钢琴Music流与独立音量、启动淡入；署名见data/audio/CREDITS.md；资源在音频上下文关闭前释放 |
 | SaveStore | JSON版本1、4MB读取限制、临时替换和备份恢复；数据/设置/进度/当前关卡分开 |
 
 实验室SearchRelax/Pop是探索分支；不应将相邻事件解释为一个玩家合法解。解操作回放才按真实解连续执行并提交。原始几何、逻辑状态、动画路径、离屏视口四种坐标/状态不要混用。
@@ -99,3 +99,8 @@ simulate用临时deque沿固定头方向推进，先算所有成员新身体/同
 `Settings`保存dark/xray、窗口尺寸、动画速度和两种音量；`Progress`固定25项历史最高星级，unlocked检查前一关已通关，record只接受已解锁关卡的1–3星且取最大值；`SavedSession`组合LevelRecord、ControllerSnapshot和campaign标记。新增字段或关卡数量会影响存储、菜单及测试，不能单方面修改。
 
 几何校验主要抛invalid_argument/out_of_range/length_error；模拟用SimulationFailure表达规则失败；求解/生成用状态枚举区分失败与未知。不要在UI吞掉所有错误后显示成功。保存恢复会验证资源范围、几何、参考解与动作/状态一致性，损坏回退不等于保证恢复最后一帧。
+
+
+### 解构实验室合并更新
+
+主菜单业务入口改为主线与解构实验室。生成成功后由 Overview 承接同一个 LevelRecord，Playing 保留挑战控制器；AlgorithmLab::load(const GameState&) 捕获剩余状态作为分析与回放基准。回放副本不回写挑战，返回工作台前的挑战或空间概览；报告指标来自 DifficultyEvaluator 与真实 SolveResult。工作台不再提供独立换图入口，创造下一个空间统一返回参数页。
