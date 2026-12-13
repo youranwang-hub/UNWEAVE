@@ -1,5 +1,6 @@
 #include "rendering/prototype.h"
 #include "rendering/scene_viewport.h"
+#include "rendering/graph_layout.h"
 #include "raymath.h"
 #include <cmath>
 #include <iostream>
@@ -7,6 +8,17 @@
 using namespace unweave;using namespace unweave::view;
 int main(){try{
  auto check=[](bool ok,const char*s){if(!ok)throw std::runtime_error(s);};
+ DependencyGraph chain({3,7,11,19});chain.add_edge(3,7);chain.add_edge(7,11);chain.add_edge(3,19);auto layout=layout_graph(chain);
+ check(layout.nodes[0].layer<layout.nodes[1].layer&&layout.nodes[1].layer<layout.nodes[2].layer,"Graph prerequisite layering");
+ DependencyGraph cycle({1,2,3});cycle.add_edge(1,2);cycle.add_edge(2,1);cycle.add_edge(2,3);auto cyclic=layout_graph(cycle);
+ check(cyclic.nodes[0].cyclic&&cyclic.nodes[1].cyclic&&!cyclic.nodes[2].cyclic,"Graph cycle must not mislabel downstream blocked node");
+ check(cyclic.nodes[0].layer==cyclic.nodes[1].layer&&cyclic.nodes[2].layer>cyclic.nodes[0].layer,"Graph SCC condensation layering");
+ for(Vector2 window:std::vector<Vector2>{{1100,760},{1280,800},{1600,1000},{1920,1080},{2560,1600}}){
+  auto layout=display::Layout::from_window(int(window.x),int(window.y));
+  check(std::abs(layout.scale-std::min(window.x/1280,window.y/800))<.0001f,"Uniform window scale");
+  for(Vector2 point:std::vector<Vector2>{{0,0},{430,275},{window.x,window.y}}){auto back=layout.physical(layout.logical(point));check(Vector2Distance(back,point)<.001f,"Scaled input round trip");}
+  Rectangle button{110,240,190,44};auto mouse=layout.logical(layout.physical({180,260}));check(CheckCollisionPointRec(mouse,button),"Scaled button hitbox mismatch");
+ }
  GameState state(prototype_level());CameraController camera(state.level().dimensions);
  const auto home=camera.camera();camera.orbit({100,50});check(Vector3Distance(home.position,camera.camera().position)>1,"orbit");
  for(int i=0;i<90;++i)camera.orbit({40,1000});
@@ -23,6 +35,17 @@ int main(){try{
  const auto stacked=MousePicker::hits({{0.5f,1,10},{0,0,-1}},layered);
  check(stacked==std::vector<int>({3,1}),"depth-sorted internal selection candidates");
  check(layered.grid().cells()==before && layered.consistent(),"picking does not change occupancy");
+ // Workspace split changes must preserve the exact projection used for picking.
+ for(Vector2 window:std::vector<Vector2>{{1100,760},{1280,800},{1600,900}})for(float split:{.40f,.55f,.65f}){
+  Rectangle area{20,144,window.x*split-40,window.y-242};CameraController orbit(state.level().dimensions);
+  for(int angle=0;angle<8;++angle){orbit.orbit({60,8});auto view=orbit.camera();float aspect=area.width/area.height;
+   if(aspect<1)view.fovy=2*std::atan(std::tan(view.fovy*DEG2RAD/2)/aspect)*RAD2DEG;
+   for(const auto& arrow:state.level().arrows){auto head=world(arrow.path.front());auto p=GetWorldToScreenEx(head,view,int(area.width),int(area.height));
+    auto hits=MousePicker::hits(SceneViewport::ray({area.x+p.x,area.y+p.y},view,area),state);
+    check(std::find(hits.begin(),hits.end(),arrow.id)!=hits.end(),"Workspace split/rotation ray projection mismatch");
+   }
+  }
+ }
  const auto motion=MovementEngine::simulate(state,1);
  // A direct successful motion provides path snapshots for interpolation verification.
  state.remove_arrow(2);const auto valid=MovementEngine::simulate(state,1);check(valid.success,"test fixture");

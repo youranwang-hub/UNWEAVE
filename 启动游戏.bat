@@ -22,6 +22,13 @@ if not exist "%GAME_DIR%\data\fonts\glyphs.txt" (
     pause
     exit /b 1
 )
+for %%F in (UnweaveSans-Regular.ttf UnweaveSans-Semibold.ttf UnweaveDisplay-Semibold.ttf UnweaveMono-Regular.ttf) do (
+    if not exist "%GAME_DIR%\data\fonts\%%F" (
+        echo Bundled font %%F missing. Rebuild the Release target to copy font resources.
+        pause
+        exit /b 1
+    )
+)
 if not exist "%GAME_DIR%\data\audio\gymnopedie-no-1.mp3" (
     echo Piano music missing. Rebuild the Release target to copy audio resources.
     pause

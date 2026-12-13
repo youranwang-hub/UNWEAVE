@@ -1,0 +1,54 @@
+{
+  "repository": "https://github.com/google/fonts",
+  "commit": "97b86ff6f36da243cc5de16185f9e82eebec2970",
+  "files": {
+    "NotoSansSC-variable.ttf": {
+      "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da"
+    },
+    "SpaceGrotesk-variable.ttf": {
+      "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+      "sha256": "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
+    },
+    "JetBrainsMono-variable.ttf": {
+      "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+      "sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda"
+    },
+    "NotoSansSC-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanssc/OFL.txt",
+      "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9"
+    },
+    "SpaceGrotesk-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/spacegrotesk/OFL.txt",
+      "sha256": "564ce565c371c5e5bbf286006565a7c9aa55a9f56e7ca58d56e05d649dd61a72"
+    },
+    "JetBrainsMono-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/jetbrainsmono/OFL.txt",
+      "sha256": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d"
+    }
+  },
+  "outputs": {
+    "UnweaveSans-Regular.ttf": {
+      "sha256": "eab5a654338f34e7319bf51de26529d2d1a58e1db8cdd8b45b3ce84793e61edc",
+      "bytes": 199052,
+      "weight": 400
+    },
+    "UnweaveSans-Semibold.ttf": {
+      "sha256": "882432b122528f46135a368864df9e3d496f05d65b5702c1e96ba892fd6469d8",
+      "bytes": 198980,
+      "weight": 600
+    },
+    "UnweaveDisplay-Semibold.ttf": {
+      "sha256": "22485a9bea82bf929f147e82a55bfbc13442fc197d30574c7b869f721c30d054",
+      "bytes": 28292,
+      "weight": 600
+    },
+    "UnweaveMono-Regular.ttf": {
+      "sha256": "a23a97ec836993c1f0a504bbc29250de9fae490d10e179f0d614071d8b309744",
+      "bytes": 45724,
+      "weight": 400
+    }
+  },
+  "glyph_count": 575,
+  "fonttools_version": "4.62.1"
+}

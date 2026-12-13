@@ -1,6 +1,7 @@
 #pragma once
 
 #include "raylib.h"
+#include "rendering/display_scale.h"
 #include "rendering/visual_style.h"
 
 #include <filesystem>
@@ -15,50 +16,48 @@
 namespace unweave::view {
 
 struct Theme {Color panel,hover,pressed,disabled,ink,muted,background,border,accent;float roundness=0.22f;};
-inline Theme make_theme(bool dark){return dark?Theme{{49,60,61,255},{66,86,82,255},{81,108,97,255},{43,50,51,255},{229,235,226,255},{155,174,166,255},{30,39,40,255},{87,108,101,255},{169,193,162,255}}:Theme{{231,235,225,255},{212,224,209,255},{190,210,190,255},{235,235,228,255},{43,62,57,255},{104,125,114,255},{245,243,235,255},{179,193,176,255},{88,125,104,255}};}
+inline Theme make_theme(bool dark){return dark?Theme{{27,34,49,255},{41,48,73,255},{54,61,94,255},{34,41,57,255},{240,243,250,255},{148,163,186,255},{16,20,31,255},{53,65,86,255},{165,168,250,255}}:Theme{{255,255,255,255},{232,233,250,255},{217,219,245,255},{231,234,242,255},{37,44,64,255},{105,117,141,255},{241,243,249,255},{213,218,230,255},{89,93,206,255}};}
 inline Theme theme=make_theme(false);
 inline std::function<void()> ui_feedback;
-inline bool ui_button_surface(Rectangle r,bool enabled=true){
- bool hover=CheckCollisionPointRec(GetMousePosition(),r);Color fill=enabled?(hover?(IsMouseButtonDown(MOUSE_BUTTON_LEFT)?theme.pressed:theme.hover):theme.panel):theme.disabled;
- DrawRectangleRounded(r,theme.roundness,8,fill);if(hover&&enabled)DrawRectangleRoundedLinesEx(r,theme.roundness,8,1,theme.border);
- bool clicked=enabled&&hover&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT);if(clicked&&ui_feedback)ui_feedback();
-
- return clicked;
-}
 inline void panel(Rectangle r){DrawRectangleRounded(r,theme.roundness*0.35f,8,theme.panel);}
-inline Font ui_font{};
-
-inline void load_ui_font(const std::filesystem::path& root){
-
-    auto path=root/"data"/"fonts"/"NotoSansSC.ttf";
-
-    if(!std::filesystem::exists(path))path=std::filesystem::path("C:/Windows/Fonts/msyh.ttc");
-    auto glyphpath=root/"data"/"fonts"/"glyphs.txt";
-
-    char* text=LoadFileText(glyphpath.string().c_str());int count=0;int* points=LoadCodepoints(text?text:"UNWEAVE",&count);
-
-    int byteCount=0;unsigned char* bytes=LoadFileData(path.string().c_str(),&byteCount);
-    if(!bytes)throw std::runtime_error("Chinese font unavailable");
-    if(byteCount>16 && std::memcmp(bytes,"ttcf",4)==0){
-        auto big=[&](int i){return (unsigned(bytes[i])<<24)|(unsigned(bytes[i+1])<<16)|(unsigned(bytes[i+2])<<8)|bytes[i+3];};
-        unsigned offset=big(12);if(offset+12>unsigned(byteCount))throw std::runtime_error("Invalid font collection");
-        unsigned tables=(unsigned(bytes[offset+4])<<8)|bytes[offset+5];unsigned header=12+tables*16;
-        if(offset+header>unsigned(byteCount))throw std::runtime_error("Invalid font tables");
-        std::memmove(bytes,bytes+offset,header);
-    }
-    ui_font=LoadFontFromMemory(".ttf",bytes,byteCount,32,points,count);UnloadFileData(bytes);UnloadCodepoints(points);if(text)UnloadFileText(text);
-
-    if(ui_font.texture.id==0)throw std::runtime_error("Cannot load Chinese UI font");SetTextureFilter(ui_font.texture,TEXTURE_FILTER_BILINEAR);
-
+// Logical sizes keep the established 1.35 typography scale. Assets carry real weights.
+struct Typography {
+    static constexpr int Display=76,Heading=26,Subheading=22,Body=17,Caption=14,Button=17,Label=13,Numeric=18,Code=13;
+    static constexpr float tracking=.5f,line_gap=4;
+};
+enum class TypeRole { Auto, Display, Heading, Subheading, Body, Caption, Button, Label, Numeric, Code };
+inline Font ui_font{},heading_font{},brand_font{},brand_small_font{},mono_font{};
+inline constexpr float ui_font_scale=1.35f;
+inline int ui_font_size(int size){return size>=60?size:int(size*ui_font_scale+0.5f);}
+inline bool numeric_text(const char* s){
+    bool digit=false;
+    for(const unsigned char* p=reinterpret_cast<const unsigned char*>(s);*p;++p){if(*p>=128)return false;digit|=*p>='0'&&*p<='9';}
+    return digit;
 }
-
-inline void unload_ui_font(){UnloadFont(ui_font);}
-
-inline void ui_text(const char* text,int x,int y,int size,Color ink){DrawTextEx(ui_font.texture.id?ui_font:GetFontDefault(),text,{static_cast<float>(x),static_cast<float>(y)},static_cast<float>(size),0.5f,ink);}
-
-inline bool ui_button(Rectangle r,const std::string& label,bool enabled=true,int size=VisualStyle::body_size){bool clicked=ui_button_surface(r,enabled);ui_text(label.c_str(),int(r.x)+14,int(r.y)+(int(r.height)-size)/2,size,enabled?theme.ink:theme.muted);return clicked;}
-
+inline Font text_font(const char* s,int size,TypeRole role=TypeRole::Auto){
+    if(role==TypeRole::Display||size>=60)return brand_font.texture.id?brand_font:ui_font;
+    if(std::strncmp(s,"UNWEAVE",7)==0)return brand_small_font.texture.id?brand_small_font:ui_font;
+    if(role==TypeRole::Numeric||role==TypeRole::Code||(role==TypeRole::Auto&&numeric_text(s)))return mono_font.texture.id?mono_font:ui_font;
+    if(role==TypeRole::Heading||role==TypeRole::Subheading||role==TypeRole::Button||(role==TypeRole::Auto&&size>=22))return heading_font.texture.id?heading_font:ui_font;
+    return ui_font.texture.id?ui_font:GetFontDefault();
+}
+inline Vector2 ui_measure(const std::string& s,int size,TypeRole role=TypeRole::Auto){return MeasureTextEx(text_font(s.c_str(),size,role),s.c_str(),float(ui_font_size(size)),Typography::tracking);}
+inline void ui_text_role(const char* text,int x,int y,int size,Color ink,TypeRole role){DrawTextEx(text_font(text,size,role),text,{float(x),float(y)},float(ui_font_size(size)),Typography::tracking,ink);}
+inline void ui_text(const char* text,int x,int y,int size,Color ink){ui_text_role(text,x,y,size,ink,TypeRole::Auto);}
+inline void load_ui_font(const std::filesystem::path& root){
+    auto dir=root/"data"/"fonts";
+    char* text=LoadFileText((dir/"glyphs.txt").string().c_str());int count=0;int* points=LoadCodepoints(text?text:"UNWEAVE",&count);
+    auto load=[&](const char* name,int raster,int* glyphs,int n){auto font=LoadFontEx((dir/name).string().c_str(),raster,glyphs,n);if(!font.texture.id||font.texture.id==GetFontDefault().texture.id)throw std::runtime_error(std::string("Required bundled font unavailable: ")+name);SetTextureFilter(font.texture,TEXTURE_FILTER_BILINEAR);return font;};
+    try{
+        ui_font=load("UnweaveSans-Regular.ttf",72,points,count);
+        heading_font=load("UnweaveSans-Semibold.ttf",72,points,count);
+        brand_font=load("UnweaveDisplay-Semibold.ttf",160,nullptr,95);
+        brand_small_font=load("UnweaveDisplay-Semibold.ttf",64,nullptr,95);
+        mono_font=load("UnweaveMono-Regular.ttf",80,nullptr,95);
+    }catch(...){UnloadCodepoints(points);if(text)UnloadFileText(text);throw;}
+    UnloadCodepoints(points);if(text)UnloadFileText(text);
+}
+inline void unload_ui_font(){for(auto font:{ui_font,heading_font,brand_font,brand_small_font,mono_font})if(font.texture.id)UnloadFont(font);ui_font=heading_font=brand_font=brand_small_font=mono_font={};}
 }
 
 #define DrawText unweave::view::ui_text
-

@@ -95,7 +95,7 @@ void CameraController::zoom(float wheel){distance_=std::clamp(distance_*std::exp
 
 void CameraController::update(bool enabled){
 
-    const auto mouse=GetMousePosition();
+    const auto mouse=display::mouse();
 
     const auto delta=tracking_?Vector2Subtract(mouse,previous_mouse_):Vector2{};
 
@@ -163,7 +163,7 @@ std::vector<Vector3> original(const GameState& s,const ArrowDefinition& a){
 
 }
 
-Color arrow_color(int id){return VisualStyle::palette[(id-1)%VisualStyle::palette.size()];}
+Color arrow_color(int id){return VisualStyle::identity(id);}
 std::pair<Vector3,Vector3> cone(const std::vector<Vector3>& path){
 
     const auto direction=Vector3Normalize(Vector3Subtract(path[0],path[1]));
@@ -309,7 +309,7 @@ void SceneRenderer::draw(const GameController& game,const Camera3D& camera,int h
 
     const auto d=state.level().dimensions;
 
-    DrawCubeWiresV({(d.x-1)*0.5f,(d.y-1)*0.5f,(d.z-1)*0.5f},{static_cast<float>(d.x),static_cast<float>(d.y),static_cast<float>(d.z)},theme.border);
+    DrawCubeWiresV({(d.x-1)*0.5f,(d.y-1)*0.5f,(d.z-1)*0.5f},{static_cast<float>(d.x),static_cast<float>(d.y),static_cast<float>(d.z)},Fade(dark?VisualStyle::boundary_night:VisualStyle::boundary_day,dark?VisualStyle::boundary_dark:VisualStyle::boundary_light));
 
     if(state.level().rules.restricted_exits)for(const auto& exit:state.level().exits){
 
@@ -361,13 +361,14 @@ uniform mat4 mvp;uniform mat4 matModel;uniform mat4 matNormal;
 out vec3 normal;out vec3 position;out vec4 tint;
 void main(){normal=vertexNormal;position=vertexPosition;tint=vertexColor;gl_Position=mvp*vec4(vertexPosition,1);})";
         const char* fragment=R"(#version 330
-in vec3 normal;in vec3 position;in vec4 tint;uniform vec3 eye;uniform vec3 keyLight;uniform vec4 lighting;uniform vec4 colDiffuse;out vec4 finalColor;
-void main(){vec3 n=normalize(normal);vec3 l=normalize(keyLight);vec3 v=normalize(eye-position);float diffuse=max(dot(n,l),0.0);float spec=pow(max(dot(n,normalize(l+v)),0.0),lighting.w)*lighting.z;float fill=max(dot(n,normalize(vec3(0.7,0.3,-0.8))),0.0);vec3 color=tint.rgb*colDiffuse.rgb*(lighting.x+lighting.y*diffuse+0.15*fill)+vec3(spec);finalColor=vec4(color,tint.a*colDiffuse.a);})";
+in vec3 normal;in vec3 position;in vec4 tint;uniform vec3 eye;uniform vec3 keyLight;uniform vec4 lighting;uniform vec2 softLight;uniform vec4 colDiffuse;out vec4 finalColor;
+void main(){vec3 n=normalize(normal);vec3 l=normalize(keyLight);vec3 v=normalize(eye-position);float diffuse=max((dot(n,l)+softLight.y)/(1.0+softLight.y),0.0);float spec=pow(max(dot(n,normalize(l+v)),0.0),lighting.w)*lighting.z;float fill=max(dot(n,normalize(vec3(0.7,0.3,-0.8))),0.0);vec3 color=tint.rgb*colDiffuse.rgb*(lighting.x+lighting.y*diffuse+softLight.x*fill)+vec3(spec);finalColor=vec4(color,tint.a*colDiffuse.a);})";
         sculpture=LoadShaderFromMemory(vertex,fragment);
     }
     SetShaderValue(sculpture,GetShaderLocation(sculpture,"eye"),&camera.position,SHADER_UNIFORM_VEC3);
     SetShaderValue(sculpture,GetShaderLocation(sculpture,"keyLight"),&VisualStyle::key_light,SHADER_UNIFORM_VEC3);
     SetShaderValue(sculpture,GetShaderLocation(sculpture,"lighting"),&VisualStyle::lighting,SHADER_UNIFORM_VEC4);
+    const Vector2 soft{VisualStyle::fill_light,VisualStyle::wrapped_diffuse};SetShaderValue(sculpture,GetShaderLocation(sculpture,"softLight"),&soft,SHADER_UNIFORM_VEC2);
     BeginShaderMode(sculpture);
     for(const auto& item:opaque){if(item.selected){rlDrawRenderBatchActive();rlSetCullFace(RL_CULL_FACE_FRONT);ArrowRenderer::draw(item.path,theme.accent,false,VisualStyle::outline);rlDrawRenderBatchActive();rlSetCullFace(RL_CULL_FACE_BACK);}ArrowRenderer::draw(item.path,item.color,item.selected);}
 
@@ -443,13 +444,13 @@ int run_prototype(int argc,char** argv){
 
         if(exit_requested)break;
 
-        const auto mouse=GetMousePosition();if(Vector2Distance(mouse,last_mouse)>2)cycle=0;last_mouse=mouse;
+        const auto mouse=display::mouse();if(Vector2Distance(mouse,last_mouse)>2)cycle=0;last_mouse=mouse;
 
         const auto hits=MousePicker::hits(GetScreenToWorldRay(mouse,camera.camera()),game.state());
 
         const int hover=hits.empty()?0:hits[xray?cycle%hits.size():0];
 
-        if(!game.busy() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse.y>100 && mouse.y<GetScreenHeight()-85 && hover)
+        if(!game.busy() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && mouse.y>100 && mouse.y<display::height()-85 && hover)
 
             game.request_extract(hover);
 
@@ -477,19 +478,19 @@ int run_prototype(int argc,char** argv){
 
         scene.draw(game,camera.camera(),hover,xray);
 
-        DrawRectangle(0,0,GetScreenWidth(),92,{243,241,234,245});
+        DrawRectangle(0,0,display::width(),92,{243,241,234,245});
 
         DrawText("UNWEAVE",30,21,30,{48,65,65,255});DrawText("3D PROTOTYPE / PHASE 06",232,31,16,{115,127,123,255});
 
         DrawText(game.message().c_str(),30,64,19,{68,85,82,255});
 
-        DrawRectangle(0,GetScreenHeight()-78,GetScreenWidth(),78,{243,241,234,245});
+        DrawRectangle(0,display::height()-78,display::width(),78,{243,241,234,245});
 
-        DrawText("LMB extract   RMB drag orbit   MMB drag pan   Wheel zoom   F reset camera",30,GetScreenHeight()-61,18,{68,85,82,255});
+        DrawText("LMB extract   RMB drag orbit   MMB drag pan   Wheel zoom   F reset camera",30,display::height()-61,18,{68,85,82,255});
 
-        DrawText(xray?"X-ray ON / TAB cycles arrows under cursor   N restart   Esc exit":"X toggle X-ray   N restart   Esc exit   [G] synchronized pair",30,GetScreenHeight()-32,18,{105,119,114,255});
+        DrawText(xray?"X-ray ON / TAB cycles arrows under cursor   N restart   Esc exit":"X toggle X-ray   N restart   Esc exit   [G] synchronized pair",30,display::height()-32,18,{105,119,114,255});
 
-        if(hover)DrawText(TextFormat("Arrow %i",hover),GetScreenWidth()-145,30,20,{68,85,82,255});
+        if(hover)DrawText(TextFormat("Arrow %i",hover),display::width()-145,30,20,{68,85,82,255});
 
         EndDrawing();
 

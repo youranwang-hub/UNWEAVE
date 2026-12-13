@@ -137,6 +137,11 @@ target_link_libraries(unweave_application PUBLIC unweave_core)
 
 if(BUILD_TESTING)
 
+    add_executable(unweave_sandbox_tests tests/sandbox_tests.cpp)
+    target_link_libraries(unweave_sandbox_tests PRIVATE unweave_application)
+    target_compile_definitions(unweave_sandbox_tests PRIVATE UNWEAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+    add_test(NAME sandbox_session_isolation COMMAND unweave_sandbox_tests)
+
     add_executable(unweave_lab_tests tests/lab_tests.cpp)
     target_link_libraries(unweave_lab_tests PRIVATE unweave_application)
     target_compile_definitions(unweave_lab_tests PRIVATE UNWEAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
@@ -187,7 +192,7 @@ if(UNWEAVE_BUILD_GAME)
 
     FetchContent_MakeAvailable(raylib)
 
-    add_library(unweave_rendering STATIC src/rendering/prototype.cpp src/rendering/game_ui.cpp src/rendering/algorithm_lab_view.cpp)
+    add_library(unweave_rendering STATIC src/rendering/prototype.cpp src/rendering/game_ui.cpp src/rendering/algorithm_lab_view.cpp src/rendering/sandbox_workspace.cpp)
 
     if(MSVC)
 
@@ -223,6 +228,7 @@ endif()
         add_test(NAME rendering_geometry COMMAND unweave_render_tests)
         add_executable(unweave_presentation_tests tests/presentation_tests.cpp)
         target_link_libraries(unweave_presentation_tests PRIVATE unweave_rendering)
+        target_compile_definitions(unweave_presentation_tests PRIVATE UNWEAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
         add_test(NAME presentation_audio_theme COMMAND unweave_presentation_tests)
 
     endif()

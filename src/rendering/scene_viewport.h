@@ -12,11 +12,11 @@ public:
     void release(){if(texture_.id){UnloadRenderTexture(texture_);texture_={};}}
     ~SceneViewport(){if(IsWindowReady())release();}
     void draw(const SceneRenderer& renderer,const GameController& game,Camera3D camera,Rectangle area,int selected,bool xray,bool dark,bool fit=false){
-        int w=std::max(1,static_cast<int>(area.width)),h=std::max(1,static_cast<int>(area.height));
+        int w=std::max(1,static_cast<int>(area.width))*2,h=std::max(1,static_cast<int>(area.height))*2;
         if(texture_.texture.width!=w||texture_.texture.height!=h){release();texture_=LoadRenderTexture(w,h);SetTextureFilter(texture_.texture,TEXTURE_FILTER_BILINEAR);}
         if(fit)camera=fitted(camera,game.state().level().dimensions,{float(w),float(h)});
         BeginTextureMode(texture_);ClearBackground(make_theme(dark).background);
-        renderer.draw(game,camera,selected,xray,dark,false);EndTextureMode();
+        renderer.draw(game,camera,selected,xray,dark,false);EndTextureMode();display::restore_target();
         DrawTexturePro(texture_.texture,{0,0,float(w),-float(h)},area,{0,0},0,WHITE);
     }
     static Camera3D fitted(Camera3D camera,Point3D d,Vector2 size){

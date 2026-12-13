@@ -44,3 +44,8 @@
 - T03成员二：对同一批固定种子做难度指标与真实解对比，提出可量化门槛。
 - T04测试一：基于TEST_PLAN补异常/回归矩阵，报告现有空白，不重复实现算法。
 - T05测试二：录制三模式、双主题与资源操作，准备Bug台账及演示路线。
+
+
+### V2新增模块边界
+
+组长维护sandbox_session.h、sandbox_workspace.*、ui_components.h以及algorithm_lab.*的前端适配接口，公共theme.h、visual_style.h和CMake修改由组长集成。生成与难度成员继续维护既有算法模块，不能将工作台布局逻辑加入核心层。测试成员维护sandbox_tests.cpp与V2截图/交互证据。data/levels主线内容仍归原负责人，本次重构不修改。
