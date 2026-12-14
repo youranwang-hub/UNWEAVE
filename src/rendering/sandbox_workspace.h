@@ -89,6 +89,7 @@ public:
     }
     void open(){configuration_=!session_.started();session_.resume();appearance_=0;seed_focus_=false;message_.clear();}
     void restore(const SavedSession& saved){session_.restore(saved);seen_epoch_=0;configuration_=false;sync_parameters();}
+    void configure(bool value,bool advanced){advanced_=advanced;configure(value);}
     void configure(bool value){configuration_=value;scroll_=0;if(!value)session_.resume();}
     bool analyze(){configuration_=false;scroll_=0;return session_.enter_analysis();}
     void algorithm_mode(int tab);

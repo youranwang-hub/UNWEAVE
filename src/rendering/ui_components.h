@@ -92,6 +92,14 @@ inline bool icon_button(Rectangle r,Icon icon,const std::string& hint,bool enabl
     draw_icon(icon,{r.x+r.width/2,r.y+r.height/2},enabled&&(selected||over(r))?theme.accent:theme.muted);
     tooltip(r,key,hint);return hit;
 }
+// Compact glass dock controls share the same hit regions and keyboard handling as icons.
+inline bool dock_icon(Rectangle r,Icon icon,const std::string& hint,bool enabled=true,const std::string& id="",bool selected=false){
+    auto key=id.empty()?"icon:"+hint:id;
+    float h=ease(key+":dock",enabled&&over(r)?1.f:0.f);
+    Color fill=mix(theme.panel,theme.accent,selected?.26f:.025f+.13f*h);
+    glass_surface(r,enabled?fill:theme.disabled,r.height/2,false);
+    return icon_button(r,icon,hint,enabled,key,selected);
+}
 inline bool action_button(Rectangle r,Icon icon,const std::string& label,bool enabled=true,const std::string& id=""){
     auto key=id.empty()?"action:"+label:id;bool hit=button(r,"",Button::Primary,enabled,key);
     int size=Tokens::body;while(size>12&&ui_measure(label,size,TypeRole::Button).x+28>r.width-32)--size;
@@ -110,15 +118,33 @@ inline void end_frame(){
     bool found=false;for(const auto& item:focus_items)found|=item.key==focused_control;if(!found){focused_control.clear();keyboard_focus=false;}
 }
 // Mode entries are navigation rows, rather than generic form buttons.
+inline Color tile_color(int index){
+    constexpr Color colors[]={{118,110,249,255},{37,192,158,255},{255,161,83,255},{229,113,160,255},{83,169,248,255}};
+    return mix(theme.panel,colors[index%5],theme.background.r<50?.26f:.21f);
+}
+inline void cube(Vector2 p,float radius,Color ink){
+    Vector2 v[6];
+    for(int i=0;i<6;++i){
+        float a=PI*i/3-PI/2;
+        v[i]={p.x+radius*std::cos(a),p.y+radius*std::sin(a)};
+        if(i%2)DrawLineEx(p,v[i],2.5f,ink);
+    }
+    for(int i=0;i<6;++i)DrawLineEx(v[i],v[(i+1)%6],2.5f,ink);
+}
 inline bool entry(Rectangle r,const std::string& id,const std::string& title,const std::string& subtitle,bool primary,bool enabled=true){
-    bool hit=button(r,"",primary?Button::Primary:Button::Text,enabled,id);
+    bool hit=button(r,"",primary?Button::Primary:Button::Secondary,enabled,id);
     float hover=ease(id+":entry",enabled&&over(r)?1.0f:0.0f);
-    Color ink=primary?theme.background:theme.ink;
-    if(!primary){DrawLineEx({r.x,r.y+r.height},{r.x+r.width,r.y+r.height},1,theme.border);DrawRectangle(int(r.x),int(r.y+18),2,int(r.height-36),mix(theme.border,theme.accent,hover));}
-    text(title,r.x+22,r.y+13,24,enabled?ink:theme.muted);
-    text(subtitle,r.x+22,r.y+58,12,primary?Fade(ink,.9f):theme.muted);
-    Vector2 p{r.x+r.width-30+hover*4,r.y+30};
-    DrawLineEx({p.x-14,p.y+14},p,1.8f,ink);DrawLineEx({p.x-10,p.y},p,1.8f,ink);DrawLineEx(p,{p.x,p.y+10},1.8f,ink);return hit;
+    Color ink=!enabled?theme.muted:primary?theme.background:theme.ink;
+    Vector2 center{r.x+56,r.y+r.height/2};
+    DrawCircleV(center,32,primary?Fade(ink,.14f):tile_color(1));
+    if(primary)cube(center,19,ink);
+    else draw_icon(Icon::Analyze,center,ink,29);
+    text(title,r.x+108,center.y-31,24,ink);
+    text(subtitle,r.x+109,center.y+10,13,primary?ink:theme.muted);
+    Vector2 p{r.x+r.width-44+hover*5,center.y};
+    DrawLineEx({p.x-12,p.y},{p.x+10,p.y},2.5f,ink);
+    for(float dy:{-9.f,9.f})DrawLineEx({p.x+1,p.y+dy},{p.x+11,p.y},2.5f,ink);
+    return hit;
 }
 inline bool choice(Rectangle r,const std::string& label,bool selected){
     bool hit=button(r,"",Button::Secondary,true,"choice:"+label);
