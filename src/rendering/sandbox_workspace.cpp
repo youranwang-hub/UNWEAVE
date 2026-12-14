@@ -39,7 +39,7 @@ bool SandboxWorkspace::start_generation(){
 void SandboxWorkspace::configuration(float x,float& y,float w){
     const bool wide=w>=500;
     const float half=(w-20)/2;
-    const float spacing=10.f-6.f*ui::ease("sandbox-advanced-fold",advanced_?1.f:0.f);
+    const float spacing=10.f-7.f*ui::ease("sandbox-advanced-fold",advanced_?1.f:0.f);
     auto status=session_.status();
     const char* status_text=status==SpaceStatus::Generating?"正在挑选适合你的空间…":status==SpaceStatus::Failed?"暂未找到合适空间 · 原空间已保留":status==SpaceStatus::Verified?"当前空间 · 已验证可解":status==SpaceStatus::Cancelled?"已取消 · 继续原空间":"示例空间 · 调整参数后生成";
     bool inline_status=ui_measure(status_text,13).x+188<=w;
@@ -64,13 +64,19 @@ void SandboxWorkspace::configuration(float x,float& y,float w){
     int* dimensions[]={&config_.dimensions.x,&config_.dimensions.y,&config_.dimensions.z};
     const char* axes[]={"宽","高","深"};
     for(int i=0;i<3;++i){
-        float pitch=(w+14)/3,dx=x+i*pitch;
-        label(axes[i],dx,y+(wide?8:0));
-        if(ui::stepper({dx+(wide?26:0),y+(wide?0:23),pitch-(wide?40:14),34},*dimensions[i],2,8)&&locked_dimensions_){
+        const float pitch=(w+10)/3, dx=x+i*pitch, cw=pitch-10;
+        const float label_width=wide?38.f:0.f;
+        const float by=y+(wide?0:25);
+        ui::glass_surface({dx,y,cw,wide?42.f:67.f},ui::mix(theme.background,theme.panel,.28f),13,false);
+        if(wide){
+            ui::box({dx+5,y+5,32,32},ui::tile_color(i),10);
+            text(axes[i],dx+21-ui_measure(axes[i],15).x/2,y+11,15);
+        }else label(axes[i],dx+(cw-ui_measure(axes[i],14).x)/2,y+4);
+        if(ui::stepper({dx+label_width+5,by+5,cw-label_width-10,32},*dimensions[i],2,8)&&locked_dimensions_){
             int v=*dimensions[i];config_.dimensions={v,v,v};
         }
     }
-    y+=(wide?46:69)+spacing;
+    y+=(wide?52:77)+spacing;
     auto parameter=[&](float left,const char* name,auto& value,float low,float high,const char* id){
         label(name,left,y);
         auto percent=number(value*100,0)+"%";
@@ -146,33 +152,62 @@ void SandboxWorkspace::report(float x,float& y,float w){
 }
 void SandboxWorkspace::challenge(float x,float& y,float w){
     auto& g=session_.challenge();const auto& state=g.state();auto total=state.arrows().size();auto removed=std::count_if(state.arrows().begin(),state.arrows().end(),[](auto s){return s.removed;});
-    label(g.complete()?"04 / COMPLETE":"02 / PLAY",x+w-130,y+10);title(g.complete()?"空间已解构":"自由挑战",x,y);
+    if(g.complete())title("空间已解构",x,y);
     float progress=ui::ease("sandbox-progress",float(removed)/std::max(std::size_t(1),total));
-    ui::box({x,y,w,90},ui::tile_color(4),17);
-    Vector2 center{x+57,y+45};DrawRing(center,29,34,0,360,80,ui::mix(theme.border,theme.panel,.5f));
-    if(progress>.001f)DrawRing(center,29,34,-90,-90+360*progress,80,theme.accent);
-    auto percent=std::to_string(int(progress*100+.5f))+"%";text(percent,center.x-ui_measure(percent,17).x/2,center.y-ui_font_size(17)/2,17,theme.accent);
-    label("解构进度",x+112,y+6);
-    text(std::to_string(removed)+" / "+std::to_string(total),x+112,y+28,26);
-    text("剩余 "+std::to_string(total-removed)+" 根",x+112,y+66,12,theme.muted);
-    y+=102;
-    const char* resources[]={"反向","提示","撤销"};int counts[]={state.reverse_remaining(),state.hint_remaining(),state.undo_remaining()};
-    for(int i=0;i<3;++i){float cw=(w-16)/3,rx=x+i*(cw+8);ui::box({rx,y,cw,56},ui::tile_color(i),12);text(resources[i],rx+13,y+4,13);text(std::to_string(counts[i]),rx+13,y+26,20,counts[i]?theme.ink:theme.muted);}y+=68;
+    ui::box({x,y,w,74},ui::tile_color(4),16);
+    Vector2 center{x+42,y+37};
+    DrawRing(center,26,31,0,360,80,ui::mix(theme.border,theme.panel,.5f));
+    if(progress>.001f)DrawRing(center,26,31,-90,-90+360*progress,80,theme.accent);
+    auto percent=std::to_string(int(progress*100+.5f))+"%";
+    text(percent,center.x-ui_measure(percent,15).x/2,center.y-ui_font_size(15)/2,15,theme.accent);
+    label("解构进度",x+86,y+8);
+    text(std::to_string(removed)+" / "+std::to_string(total),x+86,y+30,23);
+    auto remaining="剩余 "+std::to_string(total-removed)+" 根";
+    label(remaining,x+w-16-ui_measure(remaining,14).x,y+28);
+    y+=82;
+    const char* resources[]={"反向","提示","撤销"};
+    int counts[]={state.reverse_remaining(),state.hint_remaining(),state.undo_remaining()};
+    for(int i=0;i<3;++i){
+        float cw=(w-16)/3,rx=x+i*(cw+8);
+        auto value=std::to_string(counts[i]);
+        ui::box({rx,y,cw,40},ui::tile_color(i),12);
+        text(resources[i],rx+12,y+10,14);
+        text(value,rx+cw-12-ui_measure(value,19).x,y+7,19,counts[i]?theme.ink:theme.muted);
+    }
+    y+=48;
     if(g.complete()){
         row("星级",std::to_string(g.stars())+" / 3",x,y,w);row("用时",number(g.elapsed(),0)+" 秒",x,y,w);row("失误 / 提示 / 撤销",std::to_string(g.mistakes())+" / "+std::to_string(g.hints_used())+" / "+std::to_string(g.undos_used()),x,y,w);if(ui::button({x,y,w,38},"重新挑战")){session_.restart();}y+=50;report(x,y,w);return;
     }
-    text("当前选中",x,y,16);y+=31;
-    if(selected_&&!state.arrow(selected_).removed){
-        const auto& defs=state.level().arrows;const auto a=std::find_if(defs.begin(),defs.end(),[&](const auto& a){return a.id==selected_;});
-        card({x,y,w,111});DrawCircleV({x+23,y+27},6,VisualStyle::identity(selected_));text("箭头 "+std::to_string(selected_),x+40,y+12,20);label(std::to_string(a->path.size())+" 单元 · "+(a->reversible?"可反向":"固定方向")+(a->symbiosis_group?" · 共生组":""),x+18,y+44);ui::wrapped(reason(MovementEngine::simulate(state,selected_)),x+18,y+73,w-36,14,theme.accent);y+=127;
+    const auto& actions=g.actions();
+    const bool selected=selected_&&!state.arrow(selected_).removed;
+    ui::glass_surface({x,y,w,80},ui::mix(theme.panel,theme.hover,.25f),14,false);
+    if(selected){
+        const auto& defs=state.level().arrows;
+        const auto a=std::find_if(defs.begin(),defs.end(),[&](const auto& a){return a.id==selected_;});
+        DrawCircleV({x+16,y+17},6,VisualStyle::identity(selected_));
+        text("箭头 "+std::to_string(selected_),x+30,y+6,16);
+        label(std::to_string(a->path.size())+" 单元 · "+(a->reversible?"可反向":"固定方向")+(a->symbiosis_group?" · 共生组":""),x+14,y+31);
+        text(reason(MovementEngine::simulate(state,selected_)),x+14,y+54,14,theme.accent);
     }else{
-        ui::glass_surface({x,y,w,58},ui::mix(theme.panel,theme.hover,.25f),14,false);
-        ui::draw_icon(ui::Icon::Help,{x+24,y+25},theme.accent,18);
-        ui::wrapped("左键点击左侧箭头即可抽离",x+45,y+7,w-62,14,theme.muted);y+=70;
+        text("当前选中",x+14,y+10,16);
+        label("左键点击左侧箭头即可抽离",x+14,y+43);
     }
-    text("操作记录",x,y,18);y+=30;const auto& actions=g.actions();
-    if(actions.empty()){label("尚无成功操作",x,y);y+=27;}
-    for(std::size_t i=actions.size()>5?actions.size()-5:0;i<actions.size();++i){label(std::to_string(i+1)+"   "+(actions[i].kind==ActionKind::Reverse?"反向":"抽离")+" · 箭头 "+std::to_string(actions[i].arrow_id),x,y);y+=27;}
+    y+=88;
+    text("操作记录",x,y,16);y+=24;
+    if(actions.empty()){label("尚无成功操作",x,y);y+=22;return;}
+    // Keep the last five actions visible, even at the minimum panel width.
+    const auto first=actions.size()>5?actions.size()-5:0;
+    const float column=w/2;
+    for(auto i=first;i<actions.size();++i){
+        const auto& action=actions[i];
+        const float left=x+((i-first)%2)*column;
+        const float top=y+((i-first)/2)*22;
+        auto item=std::to_string(i+1)+"  "+(action.kind==ActionKind::Reverse?"反向":"抽离")+" · 箭头 "+std::to_string(action.arrow_id);
+        label(ui::ellipsis(item,column-5),left,top);
+        if(ui_measure(item,14).x>column-5)
+            ui::tooltip({left,top,column,22},"history:"+std::to_string(i),item);
+    }
+    y+=((actions.size()-first+1)/2)*22;
 }
 void SandboxWorkspace::challenge_actions(float x,float y,float w){
     auto& g=session_.challenge();const auto& state=g.state();
@@ -425,24 +460,32 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
     DrawRectangle(0,0,int(width),76,theme.panel);DrawLine(0,75,int(width),75,theme.border);
     if(ui::button({22,17,94,40},"← 首页",Button::Text)){if(editing_)close_editor();session_.suspend();return true;}
     text("UNWEAVE",137,18,20);text("SANDBOX",138,48,11,theme.muted);
-    const auto seed_text=std::to_string(session_.record().seed);
-    const float tag_width=ui_measure("SPACE",13).x+ui_measure(seed_text,15).x+68;
-    const float tag_x=(width-tag_width)/2;
-    ui::glass_surface({tag_x,19,tag_width,38},ui::mix(theme.panel,theme.hover,.62f),19,false);
-    text("SPACE",tag_x+18,38-ui_font_size(13)*.5f,13,theme.muted);
-    float divider_x=tag_x+34+ui_measure("SPACE",13).x;
-    DrawLineEx({divider_x,30},{divider_x,46},1,theme.border);
-    text(seed_text,divider_x+16,38-ui_font_size(15)*.5f,15,theme.accent);
     if(ui::icon_button({width-62,17,40,40},ui::Icon::Help,"查看场景操作")){notify("左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放");}
-    // Quiet lavender/blue underlay gives translucent surfaces depth without a blur pass.
-    DrawRectangleGradientV(int(boundary),76,int(width-boundary),int(height-76),ui::mix(theme.panel,theme.hover,dark?.20f:.42f),ui::mix(theme.background,theme.panel,.72f));
-    DrawLine(int(boundary),76,int(boundary),int(height),theme.border);
-    Rectangle scene{20,144,boundary-40,height-242};
-    text(editing_?"箭头编辑":configuration_?"创造你的空间":session_.analyzing()?"空间映射":"自由挑战",30,100,26);
-    auto d=editing_?editor_.level().dimensions:session_.record().level.dimensions;ui::badge({boundary-158,99,132,29},std::to_string(d.x)+" × "+std::to_string(d.y)+" × "+std::to_string(d.z));
+    constexpr float outer=14, gutter=10;
+    const Rectangle left{outer,90,boundary-gutter-outer,height-90-outer};
+    const Rectangle right{boundary+gutter,left.y,width-boundary-gutter-outer,left.height};
+    ui::glass_surface(left,theme.panel,22,false);
+    ui::glass_surface(right,ui::mix(theme.panel,theme.hover,.18f),22,false);
+    const float header_x=left.x+16, header_end=left.x+left.width-16;
+    const auto d=editing_?editor_.level().dimensions:session_.record().level.dimensions;
+    const auto size_text=std::to_string(d.x)+" × "+std::to_string(d.y)+" × "+std::to_string(d.z);
+    const auto space_id="SPACE  "+std::to_string(session_.record().seed);
+    const float size_width=ui_measure(size_text,14).x+28;
+    const float id_width=ui_measure(space_id,14).x;
+    const float meta_y=left.y+54;
+    text(editing_?"箭头编辑":configuration_?"创造你的空间":session_.analyzing()?"空间映射":"自由挑战",header_x,left.y+9,26);
+    ui::glass_surface({header_end-size_width,left.y+12,size_width,32},theme.hover,16,false);
+    text(size_text,header_end-size_width+14,left.y+28-ui_font_size(14)*.5f,14,theme.accent);
+    text(space_id,header_x,meta_y,14,theme.accent);
+    const float separator=header_x+id_width+14;
+    DrawLineEx({separator,meta_y+2},{separator,meta_y+17},1,theme.border);
+    const float status_x=separator+14;
+    Rectangle scene{left.x+5,left.y+86,left.width-10,height-98-(left.y+86)};
+    ui::box({scene.x,scene.y-4,scene.width,scene.height+8},theme.panel,10);
+    const Rectangle pause_area{boundary-110,scene.y+4,80,34};
     auto display_camera=camera_.camera();float aspect=scene.width/scene.height;if(aspect<1)display_camera.fovy=2*std::atan(std::tan(display_camera.fovy*DEG2RAD/2)/aspect)*RAD2DEG;
     if(!split_capture&&(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)||IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)||IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE)))pointer_owner_=CheckCollisionPointRec(display::mouse(),scene)?1:2;
-    bool over_pause=session_.analyzing()&&!configuration_&&!editing_&&CheckCollisionPointRec(display::mouse(),{boundary-110,151,80,34});
+    bool over_pause=session_.analyzing()&&!configuration_&&!editing_&&CheckCollisionPointRec(display::mouse(),pause_area);
     bool scene_input=!over_pause&&ui::over(scene)&&!confirm_&&(pointer_owner_==0||pointer_owner_==1);
     camera_.update(scene_input);
     display_camera.position=camera_.camera().position;display_camera.target=camera_.camera().target;
@@ -501,7 +544,7 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
     }}else if(seed_focus_&&!confirm_){if(IsKeyPressed(KEY_BACKSPACE)&&!seed_.empty())seed_.pop_back();if(IsKeyPressed(KEY_ENTER))seed_focus_=false;for(int c=GetCharPressed();c;c=GetCharPressed())if(c>='0'&&c<='9'&&seed_.size()<10)seed_+=char(c);}
     int visual_focus=hover_?hover_:session_.analyzing()&&CheckCollisionPointRec(display::mouse(),graph_area_)&&graph_hover_?graph_hover_:selected_;
     if(!visual_focus&&session_.analyzing()&&!solution_playback_&&!configuration_&&!editing_){auto event=session_.lab().event();if(event&&event->arrow_id>0)visual_focus=event->arrow_id;}
-    ui::box({scene.x-7,scene.y-7,scene.width+14,scene.height+14},theme.panel,20);
+
     viewport_.draw(renderer_,visible,display_camera,scene,visual_focus,xray_,dark,false,editing_?std::function<void()>([&]{
         const Color cx{210,102,108,255},cy{104,137,219,255},cz{65,158,129,255};Vector3 o{-.55f,-.55f,-.55f};
         DrawLine3D(o,{float(d.x)-.2f,o.y,o.z},cx);DrawLine3D(o,{o.x,float(d.y)-.2f,o.z},cy);DrawLine3D(o,{o.x,o.y,float(d.z)-.2f},cz);
@@ -533,13 +576,13 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
     if(appearance_<1)DrawRectangleRec(scene,Fade(theme.background,(1-appearance_)*.8f));
     if(session_.analyzing()&&!configuration_&&!editing_){
         bool paused=session_.challenge().paused();
-        ui::badge({30,151,std::min(300.0f,boundary-120),34},paused?"已暂停":"共享进度 · 操作同步到自由挑战");
-        if(ui::button({boundary-110,151,80,34},paused?"继续":"暂停"))session_.toggle_pause();
+        ui::badge({30,pause_area.y,std::min(300.0f,boundary-120),34},paused?"已暂停":"共享进度 · 操作同步到自由挑战");
+        if(ui::button(pause_area,paused?"继续":"暂停"))session_.toggle_pause();
     }
     const float dock_width=(editing_?8:4)*52.f+4;
-    const float dock_x=(boundary-dock_width)/2;
-    ui::glass_surface({dock_x,height-78,dock_width,56},ui::mix(theme.panel,theme.hover,.52f),28);
-    auto tool=[&](int index){return Rectangle{dock_x+8+52*index,height-70,40,40};};
+    const float dock_x=left.x+left.width-12-dock_width;
+    ui::glass_surface({dock_x,height-80,dock_width,56},ui::mix(theme.panel,theme.hover,.52f),28);
+    auto tool=[&](int index){return Rectangle{dock_x+8+52*index,height-72,40,40};};
     if(ui::dock_icon(tool(0),ui::Icon::Camera,"恢复默认视角"))camera_.reset();
     if(ui::dock_icon(tool(1),ui::Icon::Xray,"空间透视",true,"scene-xray",xray_))xray_=!xray_;
     if(editing_){
@@ -553,14 +596,15 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
         if(ui::dock_icon(tool(7),ui::Icon::Previous,"返回原空间"))close_editor();
     }else if(ui::dock_icon(tool(2),ui::Icon::Copy,"复制当前空间种子"))SetClipboardText(std::to_string(session_.record().seed).c_str());
     if(!editing_)ui::dock_icon(tool(3),ui::Icon::Help,"左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放");
-    float x=boundary+24,w=width-boundary-48;
+    float x=right.x+14,w=right.width-28;
     bool can_switch=!editing_&&!session_.generating()&&!session_.challenge().busy()&&!session_.hinting();
     ui::blocked=!can_switch||confirm_;
-    ui::glass_surface({x-5,87,w+10,52},ui::mix(theme.background,theme.hover,.18f),15,false);
-    if(ui::segment({x,92,(w-8)/2,42},"自由挑战",!session_.analyzing())){session_.enter_challenge();configuration_=false;scroll_=0;}
-    if(ui::segment({x+(w+8)/2,92,(w-8)/2,42},"算法实验室",session_.analyzing())){if(session_.enter_analysis()){configuration_=false;scroll_=0;}else notify("请等待当前操作或分析完成");}
+    ui::glass_surface({x,100,w,46},ui::mix(theme.background,theme.hover,.18f),15,false);
+    if(ui::segment({x+4,104,(w-12)/2,38},"自由挑战",!session_.analyzing())){session_.enter_challenge();configuration_=false;scroll_=0;}
+    if(ui::segment({x+(w+4)/2,104,(w-12)/2,38},"算法实验室",session_.analyzing())){if(session_.enter_analysis()){configuration_=false;scroll_=0;}else notify("请等待当前操作或分析完成");}
     bool lab_panel=session_.analyzing()&&!configuration_&&!editing_;
     bool challenge_panel=!editing_&&!configuration_&&!session_.analyzing()&&!session_.challenge().complete();
+    if(challenge_panel)scroll_=0;
     ui::blocked=confirm_;Rectangle body{x,156,w,height-(lab_panel?314:challenge_panel?478:254)};
     graph_wheel_=false;
     ui::input_clip=body;display::scissor(int(body.x-4),int(body.y),int(body.width+8),int(body.height));float y=body.y-scroll_;
@@ -573,11 +617,11 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
         DrawLineEx({x,action_y-10},{x+w,action_y-10},1,theme.border);
         challenge_actions(x,action_y,w);
     }
-    if(content_height_>body.height){float thumb=std::max(24.0f,body.height*body.height/content_height_);ui::box({width-8,body.y+(body.height-thumb)*scroll_/std::max(1.0f,content_height_-body.height),3,thumb},theme.border,2);}
+    if(content_height_>body.height){float thumb=std::max(24.0f,body.height*body.height/content_height_);ui::box({x+w+6,body.y+(body.height-thumb)*scroll_/std::max(1.0f,content_height_-body.height),3,thumb},theme.border,2);}
     if(lab_panel){
         ui::blocked=confirm_||session_.challenge().paused();
         auto& lab=session_.lab();float by=height-134,aw=std::clamp(w*.26f,148.0f,190.0f);
-        DrawLine(int(boundary),int(by-10),int(width),int(by-10),theme.border);
+        DrawLineEx({x,by-10},{x+w,by-10},1,theme.border);
         bool search_supported=lab_tab_!=2||lab_search_supported(lab.bound_source());
         const char* action=lab_tab_==0?"刷新依赖图":lab_tab_==1?"生成抽离顺序":"寻找解法";
         if(ui::action_button({x,by,aw,48},ui::Icon::Analyze,lab.busy()?"计算中…":action,search_supported&&!lab.busy()&&!lab.seeking()&&!lab.game().busy())){
@@ -600,7 +644,7 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
         }else{ui::wrapped(lab.busy()?"正在计算，尚未执行解操作…":!search_supported?"超出搜索规模 · 可使用拓扑排序":lab_tab_==0?"查看阻挡关系，不会自动消除箭头":lab_tab_==1?"只抽离，不反向":"考虑反向，寻找最少次数",x+aw+16,by+8,w-aw-16,13,theme.muted);}
 
     }
-    DrawLine(int(boundary),int(height-86),int(width),int(height-86),theme.border);
+    DrawLineEx({x,height-86},{x+w,height-86},1,theme.border);
     ui::blocked=confirm_;
     bool busy=session_.generating()||session_.hinting()||session_.lab().busy()||session_.challenge().busy();
     if(editing_){}
@@ -620,10 +664,15 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
         }
     }
     ui::blocked=false;
-    if(!message_.empty()||session_.message().size()){auto msg=message_.empty()?session_.message():message_;if(xray_&&pick_hits_.size()>1)msg="箭头 · "+std::to_string(pick_index_+1)+" / "+std::to_string(pick_hits_.size());ui::label(ui::ellipsis(msg,boundary-60),30,height-125);}
+    auto status_text=message_.empty()?session_.message():message_;
+    if(xray_&&pick_hits_.size()>1)status_text="箭头 · "+std::to_string(pick_index_+1)+" / "+std::to_string(pick_hits_.size());
+    const float available=header_end-status_x;
+    ui::label(ui::ellipsis(status_text,available,14),status_x,meta_y);
+    if(ui_measure(status_text,14).x>available)
+        ui::tooltip({status_x,meta_y,available,21},"space-status",status_text);
     float grip=ui::ease("workspace-divider",split_hover||split_capture?1.0f:0.0f);
-    DrawRectangle(int(boundary-1),76,2,int(height-76),ui::mix(theme.border,theme.accent,grip*.75f));
-    ui::box({boundary-4,height*.5f-24,8,48},ui::mix(theme.border,theme.accent,grip),4);
+
+    ui::box({boundary-3,left.y+left.height*.5f-24,6,48},ui::mix(theme.border,theme.accent,grip),4);
     if(!confirm_)ui::tooltip({boundary-7,76,14,height-76},"workspace-divider","左右拖动调整场景与面板宽度");
     if(confirm_){
         DrawRectangle(0,0,int(width),int(height),Fade(BLACK,.38f));Rectangle dialog{width/2-240,height/2-110,480,220};ui::box(dialog,theme.panel,16);text(editor_resize_?"修改边长并清空设计？":editor_clear_?"清空当前设计？":reset_confirmation_?"重置当前挑战？":"替换当前空间？",dialog.x+26,dialog.y+26,26);ui::wrapped(editor_resize_||editor_clear_?"当前箭头和草稿将被清空，取消可保留。":reset_confirmation_?"操作历史与资源将恢复为初始状态。":"未完成的挑战将被替换，取消可保留当前进度。",dialog.x+26,dialog.y+75,dialog.width-52);
