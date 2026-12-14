@@ -19,6 +19,7 @@ public:
     void start(SimulationResult result, int selected);
     void update(float seconds);
     bool busy() const { return busy_; }
+    float duration() const { return duration_; }
     float step_position() const;
     float rebound() const;
     const SimulationResult& result() const { return result_; }
@@ -38,6 +39,14 @@ public:
     void reset();
     bool reverse(int id);
     bool undo();
+    bool can_undo() const { return !busy() && !paused_ && !history_.empty() && state_.undo_remaining()>0; }
+    bool can_reverse(int id) const {
+        if (busy() || paused_ || !state_.reverse_remaining()) return false;
+        for (const auto& a:state_.level().arrows)
+            if (a.id==id) return a.reversible && !state_.arrow(id).removed;
+        return false;
+    }
+    const std::vector<SolverAction>& actions() const { return actions_; }
     HintResult request_hint(const SearchLimits& limits = {});
     HintResult accept_hint(SolveResult result, std::size_t revision);
     void pause(bool paused) { paused_=paused; }

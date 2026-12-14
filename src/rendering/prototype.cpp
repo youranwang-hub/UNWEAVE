@@ -103,7 +103,8 @@ void CameraController::update(bool enabled){
 
     if(enabled && IsWindowFocused()){
 
-        if(IsMouseButtonDown(MOUSE_BUTTON_RIGHT))orbit(delta);
+        // The movement that brings the pointer to an arrow is not a drag yet.
+        if(IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))orbit(delta);
 
         if(IsMouseButtonDown(MOUSE_BUTTON_MIDDLE))pan(delta);
 
@@ -300,6 +301,10 @@ void mechanism_markers(const GameState& state,const ArrowDefinition& arrow,const
  if(!arrow.key_ids.empty()){bool locked=false;for(int key:arrow.key_ids)locked|=!state.arrow(key).removed;auto p=path.front();Color c=locked?Color{199,153,101,255}:theme.accent;DrawCubeWiresV(Vector3Add(p,{0,0.32f,0}),{0.22f,0.19f,0.12f},c);DrawCircle3D(Vector3Add(p,{0,0.46f,0}),0.095f,{1,0,0},90,c);}
 }
 }
+void SceneRenderer::release_shader(){
+    if(sculpture.id&&sculpture.id!=rlGetShaderIdDefault())UnloadShader(sculpture);
+    sculpture={};
+}
 void SceneRenderer::draw(const GameController& game,const Camera3D& camera,int hover,bool xray,bool dark,bool labels)const{
 
     const auto& state=game.state();const auto& animation=game.animation();
@@ -353,7 +358,7 @@ void SceneRenderer::draw(const GameController& game,const Camera3D& camera,int h
 
     }
 
-    static Shader sculpture{};
+
     if(!sculpture.id){
         const char* vertex=R"(#version 330
 in vec3 vertexPosition;in vec2 vertexTexCoord;in vec3 vertexNormal;in vec4 vertexColor;
@@ -364,11 +369,15 @@ void main(){normal=vertexNormal;position=vertexPosition;tint=vertexColor;gl_Posi
 in vec3 normal;in vec3 position;in vec4 tint;uniform vec3 eye;uniform vec3 keyLight;uniform vec4 lighting;uniform vec2 softLight;uniform vec4 colDiffuse;out vec4 finalColor;
 void main(){vec3 n=normalize(normal);vec3 l=normalize(keyLight);vec3 v=normalize(eye-position);float diffuse=max((dot(n,l)+softLight.y)/(1.0+softLight.y),0.0);float spec=pow(max(dot(n,normalize(l+v)),0.0),lighting.w)*lighting.z;float fill=max(dot(n,normalize(vec3(0.7,0.3,-0.8))),0.0);vec3 color=tint.rgb*colDiffuse.rgb*(lighting.x+lighting.y*diffuse+softLight.x*fill)+vec3(spec);finalColor=vec4(color,tint.a*colDiffuse.a);})";
         sculpture=LoadShaderFromMemory(vertex,fragment);
+        eye_loc=GetShaderLocation(sculpture,"eye");
+        key_loc=GetShaderLocation(sculpture,"keyLight");
+        lighting_loc=GetShaderLocation(sculpture,"lighting");
+        soft_loc=GetShaderLocation(sculpture,"softLight");
     }
-    SetShaderValue(sculpture,GetShaderLocation(sculpture,"eye"),&camera.position,SHADER_UNIFORM_VEC3);
-    SetShaderValue(sculpture,GetShaderLocation(sculpture,"keyLight"),&VisualStyle::key_light,SHADER_UNIFORM_VEC3);
-    SetShaderValue(sculpture,GetShaderLocation(sculpture,"lighting"),&VisualStyle::lighting,SHADER_UNIFORM_VEC4);
-    const Vector2 soft{VisualStyle::fill_light,VisualStyle::wrapped_diffuse};SetShaderValue(sculpture,GetShaderLocation(sculpture,"softLight"),&soft,SHADER_UNIFORM_VEC2);
+    SetShaderValue(sculpture,eye_loc,&camera.position,SHADER_UNIFORM_VEC3);
+    SetShaderValue(sculpture,key_loc,&VisualStyle::key_light,SHADER_UNIFORM_VEC3);
+    SetShaderValue(sculpture,lighting_loc,&VisualStyle::lighting,SHADER_UNIFORM_VEC4);
+    const Vector2 soft{VisualStyle::fill_light,VisualStyle::wrapped_diffuse};SetShaderValue(sculpture,soft_loc,&soft,SHADER_UNIFORM_VEC2);
     BeginShaderMode(sculpture);
     for(const auto& item:opaque){if(item.selected){rlDrawRenderBatchActive();rlSetCullFace(RL_CULL_FACE_FRONT);ArrowRenderer::draw(item.path,theme.accent,false,VisualStyle::outline);rlDrawRenderBatchActive();rlSetCullFace(RL_CULL_FACE_BACK);}ArrowRenderer::draw(item.path,item.color,item.selected);}
 
@@ -504,7 +513,7 @@ int run_prototype(int argc,char** argv){
 
     if(smoke && frame<240)smoke_ok=false;
 
-    CloseWindow();return smoke&&!smoke_ok?1:0;
+    SceneRenderer::release_shader();CloseWindow();return smoke&&!smoke_ok?1:0;
 
 }
 

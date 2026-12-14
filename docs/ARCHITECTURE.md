@@ -110,7 +110,7 @@ simulate用临时deque沿固定头方向推进，先算所有成员新身体/同
 
 当前生产入口为Home → Campaign / Sandbox；旧Infinite、Overview、Lab分支仅保留给既有冒烟兼容，不作为首页导航路径。SandboxWorkspace拥有持续CameraController、SceneViewport与SceneRenderer，右栏按配置、挑战、分析、报告状态呈现；分栏比例由帧时间插值，拾取使用当帧同一个视口矩形和投影。视口使用2倍离屏分辨率改善边缘，不改变逻辑坐标。
 
-SandboxSession（application/sandbox_session.h）无raylib依赖，拥有LevelRecord、挑战GameController、AlgorithmLab和生成/提示异步任务。epoch标记关卡身份，revision标记挑战变化。分析入口在来源变化时load(GameState)，不变化时保留结果与游标；分析副本从不回写挑战。玩家暂停意图独立于配置/分析导致的临时挂起。生成仅在成功且任务来源有效时原子替换关卡，失败、取消与过期结果保留现有空间。
+SandboxSession（application/sandbox_session.h）无raylib依赖，拥有LevelRecord、挑战GameController、AlgorithmLab和生成/提示异步任务。epoch标记关卡身份，revision标记挑战变化。分析入口在来源变化时bind(GameController&)，实验室的game()与挑战引用同一控制器。手动抽离、反向、解操作回放直接使用共享控制器，历史、资源及保存均连续；仅算法事件分支保留私有观察副本，不提交玩家动作。玩家暂停意图独立于配置/分析导致的临时挂起。生成仅在成功且任务来源有效时原子替换关卡，失败、取消与过期结果保留现有空间。
 
 AlgorithmLab::analyze_topology是应用适配接口，调用真实TopologicalSolver并收集事件，将验证成功的顺序转为抽离操作。固定方向拓扑失败只解释为当前方向未完成，UI提示继续状态搜索，不据此宣称反向预算内全局无解。
 
@@ -121,7 +121,7 @@ Windows主窗口采用原生像素，避免raylib 5.5在高DPI窗口调整后的
 
 ### UI/UX审查增量
 
-`rendering/graph_layout.h`仅对真实依赖图作SCC缩合、分层与重心排序，用于节点位置和方向环表示，不参与游戏求解；零入度与可抽离分开，图中的就绪由真实运动模拟确认。`AlgorithmLab::seek`通过现有事件/解操作接口重建分析副本，每帧推进至多4步；暂停和模式退出可停止定位，不回写挑战。搜索事件显示预算使用来源剩余资源减事件代价。SpaceStatus明确区分示例、验证中、已验证、失败和取消。两画布记录鼠标手势起点，避免跨区拖动接管。
+`rendering/graph_layout.h`仅对真实依赖图作SCC缩合、分层与重心排序，用于节点位置和方向环表示，不参与游戏求解；零入度与可抽离分开，图中的就绪由真实运动模拟确认。`AlgorithmLab::seek`通过现有事件/解操作接口重建分析副本，每帧推进至多4步；暂停和模式退出可停止定位，共享模式只允许算法事件定位；解操作仅向前执行，避免时间轴隐式回退真实进度。搜索事件显示预算使用来源剩余资源减事件代价。SpaceStatus明确区分示例、验证中、已验证、失败和取消。两画布记录鼠标手势起点，避免跨区拖动接管。
 
 
 窗口适配新增display_scale.h：逻辑坐标基准1280×800，按窗口短轴适配比例统一缩放；所有UI输入经display::mouse/mouse_delta映射，scissor转换到物理像素。Canvas用物理分辨率FBO绘制，SceneViewport结束自己的离屏渲染后必须调用restore_target恢复UI目标与Camera2D缩放。不要在启用缩放的UI中混用raylib原始窗口/鼠标坐标；原始GetRenderWidth/Height仍用于实际帧缓冲导出。

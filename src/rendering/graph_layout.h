@@ -8,6 +8,44 @@
 namespace unweave::view {
 struct GraphPlacement {int id=0,layer=0,row=0;bool cyclic=false;};
 struct GraphLayout {std::vector<GraphPlacement> nodes;int layers=1,rows=1;};
+// Split tall layers into lanes. Keep nodes with outgoing edges nearest the next layer.
+struct GraphSlots {
+    std::vector<int> lane,row,counts;
+};
+inline GraphSlots graph_slots(const GraphLayout& layout,const DependencyGraph& graph,int capacity) {
+    GraphSlots slots;
+    capacity=std::max(1,capacity);
+    slots.lane.resize(layout.nodes.size());
+    slots.row.resize(layout.nodes.size());
+    std::vector<std::vector<int>> layers(layout.layers);
+    for(int i=0;i<int(layout.nodes.size());++i)layers[layout.nodes[i].layer].push_back(i);
+    for(auto& layer:layers){
+        std::sort(layer.begin(),layer.end(),[&](int a,int b){
+            if(graph.adjacency()[a].empty()!=graph.adjacency()[b].empty())
+                return graph.adjacency()[a].empty();
+            return layout.nodes[a].row<layout.nodes[b].row;
+        });
+        int lanes=(int(layer.size())+capacity-1)/capacity;
+        int offset=int(slots.counts.size());
+        slots.counts.resize(offset+lanes);
+        for(int i=0;i<int(layer.size());++i){
+            // Fill from the right so the last lane can hold all connected
+            // sources when a wide first layer also has many isolated nodes.
+            int lane=offset+lanes-1-(int(layer.size())-1-i)/capacity;
+            slots.lane[layer[i]]=lane;
+            slots.row[layer[i]]=slots.counts[lane]++;
+        }
+    }
+    return slots;
+}
+inline int representative_id(const DependencyGraph& graph,int member){
+    if(!member)return 0;
+    for(std::size_t i=0;i<graph.groups().size();++i){
+        const auto& group=graph.groups()[i];
+        if(std::find(group.begin(),group.end(),member)!=group.end())return graph.ids()[i];
+    }
+    return 0;
+}
 // Presentation-only SCC condensation and barycentric ordering. Never used to solve a level.
 inline GraphLayout layout_graph(const DependencyGraph& graph){
     const int n=int(graph.ids().size());GraphLayout result;result.nodes.resize(n);

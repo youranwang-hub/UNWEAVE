@@ -36,7 +36,7 @@ namespace {
 
 enum class Screen { Main, Chapters, Levels, Infinite, Settings, Playing, Paused, Complete, Loading, Lab, Overview, Sandbox, Help };
 
-const char* chapters[]={"初见空间","交错迷宫","逆转循环","共生秩序","空间边界"};
+const char* chapters[]={"初见空间","交错迷宫","共生秩序","空间边界","组合挑战"};
 
 const char* names[]={"宽度","高度","深度","填充率 (0.05–0.85)","最短长度","最长长度","转折概率","可反向数量","钥匙锁数量","共生对数","反向预算","随机种子"};
 
@@ -112,16 +112,18 @@ int run_game(int argc,char** argv){
 
     if(argc>2 && std::string(argv[1])=="--export-showcases"){export_showcases(std::filesystem::u8path(argv[2]));return 0;}
 
+    const bool shared_space_smoke=argc>1&&std::string(argv[1])=="--shared-space-smoke";
     const bool campaign_ui_smoke=argc>1&&std::string(argv[1])=="--campaign-ui-smoke";
     const bool editor_smoke=argc>1&&std::string(argv[1])=="--editor-smoke";
     const bool resize_smoke=argc>1&&std::string(argv[1])=="--scale-smoke";
-    const bool ux_smoke=argc>1&&std::string(argv[1])=="--ux-smoke";
+    const bool lab_clarity_smoke=argc>1&&std::string(argv[1])=="--lab-clarity-smoke";
+    const bool ux_smoke=lab_clarity_smoke||(argc>1&&std::string(argv[1])=="--ux-smoke");
     const bool v2_inspect=argc>1&&std::string(argv[1])=="--v2-inspect";
     const bool v2_smoke=resize_smoke||ux_smoke||(argc>1 && std::string(argv[1])=="--v2-smoke");
     const bool presentation_smoke=argc>1 && std::string(argv[1])=="--presentation-smoke";
     const bool unified_smoke=argc>1 && std::string(argv[1])=="--unified-smoke";
     const bool lab_smoke=argc>1 && std::string(argv[1])=="--lab-smoke";
-    const bool smoke=campaign_ui_smoke||editor_smoke||v2_smoke||unified_smoke||presentation_smoke||lab_smoke||(argc>1 && std::string(argv[1])=="--smoke");
+    const bool smoke=shared_space_smoke||campaign_ui_smoke||editor_smoke||v2_smoke||unified_smoke||presentation_smoke||lab_smoke||(argc>1 && std::string(argv[1])=="--smoke");
 
     const auto executable=std::filesystem::path(GetApplicationDirectory());
 
@@ -148,7 +150,7 @@ int run_game(int argc,char** argv){
 
     SetWindowMinSize(1100,760);SetExitKey(KEY_NULL);SetTargetFPS(smoke?0:60);
 
-    Screen screen=Screen::Main;int chapter=0,hover=0,focus=-1;bool reverse_mode=false,xray=settings.xray,campaign_mode=false,awarded=false;
+    Screen screen=Screen::Main;int chapter=0,hover=0,focus=-1;bool xray=settings.xray,campaign_mode=false,awarded=false;
 
     std::vector<LevelRecord> showcases;for(int i=1;i<=3;++i){try{showcases.push_back(SaveStore::read_level(executable/"data"/"showcases"/(std::to_string(i)+".json")));}catch(...) {}}
 
@@ -160,9 +162,10 @@ int run_game(int argc,char** argv){
     workspace.design_path(executable/((smoke||v2_inspect)?"smoke-saves":"saves")/"design.json");
     Parameters parameters;BackgroundJob job;GameController game;LevelRecord current;CameraController camera(game.state().level().dimensions);SceneRenderer renderer;
 
-    std::size_t cycle=0;Vector2 last_mouse{};std::string notice=warning;int frame=0;int lab_phase=0;bool smoke_ok=true;float shown_progress=0,complete_age=0;bool presentation_cleared=false;bool lab_return_play=false;
+    std::size_t cycle=0;Vector2 last_mouse{};std::string notice=warning;int frame=0;int lab_phase=0;bool smoke_ok=true;float shown_progress=0,complete_age=0;bool presentation_cleared=false;bool lab_return_play=false;int shared_stage=0,shared_wait=0;bool reopened_challenge=false,reopened_lab=false;
 
-    auto begin=[&](LevelRecord record,bool mainline){job.cancel();current=std::move(record);campaign_mode=mainline;game=GameController(current.level);game.targets(current.reverse_target,current.mistake_target);camera=CameraController(current.level.dimensions);reverse_mode=false;awarded=false;notice.clear();shown_progress=0;complete_age=0;screen=Screen::Playing;};
+    SceneClick reverse_click;
+    auto begin=[&](LevelRecord record,bool mainline){job.cancel();current=std::move(record);campaign_mode=mainline;game=GameController(current.level);game.targets(current.reverse_target,current.mistake_target);camera=CameraController(current.level.dimensions);reverse_click.cancel();awarded=false;notice.clear();shown_progress=0;complete_age=0;screen=Screen::Playing;};
 
     auto save=[&](){try{store.save_session(current,game,campaign_mode);saved=store.load_session(warning);}catch(const std::exception& e){notice=e.what();}};
 
@@ -197,11 +200,11 @@ int run_game(int argc,char** argv){
 
             if(screen==Screen::Playing){
 
-                if(key==KEY_X)xray=!xray;if(key==KEY_F)camera.reset();if(key==KEY_R&&!game.busy()&&!job.running())reverse_mode=!reverse_mode;
+                if(key==KEY_X)xray=!xray;if(key==KEY_F)camera.reset();
 
                 if(key==KEY_TAB&&xray&&!ui::keyboard_focus)++cycle;
 
-                if(key==KEY_Z&&(IsKeyDown(KEY_LEFT_CONTROL)||IsKeyDown(KEY_RIGHT_CONTROL))&&!job.running()){game.undo();save();}
+                if(key==KEY_Z&&(IsKeyDown(KEY_LEFT_CONTROL)||IsKeyDown(KEY_RIGHT_CONTROL))&&!job.running()&&game.can_undo()){game.undo();save();}
 
                 if(key==KEY_H&&!job.running()&&!game.busy()&&game.state().hint_remaining()>0){auto state=game.state();auto rev=game.revision();job.start([state,rev]{JobResult r;r.solve=Solver::solve(state);r.revision=rev;return r;});}
 
@@ -215,6 +218,7 @@ int run_game(int argc,char** argv){
 
         if(escape){if(screen==Screen::Playing){game.pause(true);screen=Screen::Paused;save();}else if(screen==Screen::Paused){game.pause(false);screen=Screen::Playing;}else back();}
 
+        if(screen!=Screen::Playing)reverse_click.cancel();
         const Rectangle playing_area{16,142,float(display::width()-310),float(display::height()-270)};
         if(screen==Screen::Playing){
 
@@ -224,12 +228,14 @@ int run_game(int argc,char** argv){
 
             const auto hits=MousePicker::hits(SceneViewport::ray(mouse,camera.camera(),playing_area),game.state());hover=hits.empty()||!scene_input?0:hits[xray?cycle%hits.size():0];
 
-            if(mouse.y>140&&mouse.y<display::height()-130&&hover&&!job.running()&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)){
+            if(mouse.y>140&&mouse.y<display::height()-130&&hover&&!job.running()&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)){
 
-                audio.play(Cue::Select);if(reverse_mode){if(game.reverse(hover))save();}else if(game.request_extract(hover))save();
+                audio.play(Cue::Select);if(game.request_extract(hover))save();
 
             }
 
+            int reverse_arrow=reverse_click.update(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT),IsMouseButtonDown(MOUSE_BUTTON_RIGHT),IsMouseButtonReleased(MOUSE_BUTTON_RIGHT),scene_input&&IsWindowFocused()&&!game.busy()&&!job.running(),mouse,hover,IsMouseButtonDown(MOUSE_BUTTON_LEFT)||IsMouseButtonDown(MOUSE_BUTTON_MIDDLE));
+            if(reverse_arrow){if(game.can_reverse(reverse_arrow)){audio.play(Cue::Select);if(game.reverse(reverse_arrow))save();}else notice="当前箭头不可反向或次数已用完";}
             const auto revision=game.revision();game.update(dt,settings.animation_speed);
 
             if(revision!=game.revision())save();
@@ -244,7 +250,7 @@ int run_game(int argc,char** argv){
 
         }
 
-        if(smoke&&!campaign_ui_smoke&&!v2_smoke&&!unified_smoke&&!lab_smoke&&!presentation_smoke){
+        if(smoke&&!shared_space_smoke&&!campaign_ui_smoke&&!v2_smoke&&!unified_smoke&&!lab_smoke&&!presentation_smoke){
 
             if(frame==1){smoke_ok&=campaign.size()==25;if(!campaign.empty())begin(campaign[0],true);}
 
@@ -267,10 +273,32 @@ int run_game(int argc,char** argv){
 
         }
 
+        if(shared_space_smoke){
+            if(frame==1){workspace.model().use_design(campaign.at(4));screen=Screen::Sandbox;settings.dark=false;SetWindowSize(1280,800);}
+            if(frame==2)workspace.play();
+            if(frame>3&&(shared_stage==0||shared_stage==2)){
+                auto& g=shared_stage==0?workspace.model().challenge():workspace.model().lab().game();
+                auto target=shared_stage==0?2u:5u;
+                if(!g.busy()){
+                    if(g.snapshot().actions.size()<target){auto solve=Solver::solve(g.state());smoke_ok&=solve.status==SolveStatus::SOLVED&&!solve.actions.empty();if(!solve.actions.empty()){auto a=solve.actions.front();smoke_ok&=a.kind==ActionKind::Extract;g.pause(false);g.request_extract(a.arrow_id);}}
+                    else ++shared_stage;
+                }
+            }
+            // Reopen mid-animation and verify that the challenge resumes.
+            bool& reopened=workspace.model().analyzing()?reopened_lab:reopened_challenge;
+            if(!reopened&&workspace.model().challenge().busy()){
+                reopened=true;
+                workspace.model().suspend();
+                workspace.open();
+                smoke_ok&=!workspace.model().challenge().paused();
+            }
+            if(shared_stage==4&&++shared_wait>45){smoke_ok&=reopened_challenge&&reopened_lab;shared_stage=5;}
+            if(frame>2500){smoke_ok=false;break;}
+        }
         if(campaign_ui_smoke){
             if(frame==1){SetWindowSize(1280,800);settings.dark=false;begin(campaign.at(18),true);}
             if(frame==70){settings.dark=true;SetWindowSize(1100,760);}
-            if(frame==140){settings.dark=false;SetWindowSize(1600,900);reverse_mode=true;}
+            if(frame==140){settings.dark=false;SetWindowSize(1600,900);}
             if(frame==210){settings.dark=true;SetWindowSize(1920,1080);}
             hover=5;
         }
@@ -349,7 +377,7 @@ int run_game(int argc,char** argv){
             if(ui::entry({left,ey,ew,94},"home-campaign","主线闯关","CAMPAIGN / 循序探索空间规则",true,campaign.size()==25))screen=Screen::Chapters;
             if(ui::entry({left,ey+112,ew,94},"home-sandbox","自由解构","SANDBOX / 创造、挑战与算法探索",false)){
                 if(!workspace_restored&&saved&&!saved->campaign){workspace.restore(*saved);workspace_restored=true;}
-                workspace.open();screen=Screen::Sandbox;
+                workspace.open();workspace_restored=true;screen=Screen::Sandbox;
             }
 
             DrawLineEx({left,float(height-58)},{float(width)-left,float(height-58)},1,theme.border);
@@ -367,9 +395,9 @@ int run_game(int argc,char** argv){
             ui::text("在交错之中，寻找秩序",80,165,36);
             ui::text("观察空间，选择箭头，沿头部方向完整抽离。",80,235,22);
             ui::label("右键拖动旋转 · 中键平移 · 滚轮缩放 · F 复位 · X 透视",80,290);
-            ui::label("主线点击尝试抽离；自由解构点击选择，空格或面板按钮抽离。",80,330);
+            ui::label("左键单击抽离 · 右键单击反向；自由挑战也可用空格抽离选中箭头。",80,330);
             ui::label("反向交换头尾；钥匙解除锁定；共生组同步抽离；限制出口需观察边界。",80,370);
-            ui::label("算法实验室使用当前空间的独立副本，不改变挑战进度和资源。",80,410);
+            ui::label("自由挑战与实验室共享进度；抽离、反向及解操作回放会同步。",80,410);
             if(ui::button({80,490,240,44},"返回首页",ui::Button::Primary))screen=Screen::Main;
         }else if(screen==Screen::Lab){
             if(lab.draw(dt,settings.dark)){screen=lab_return_play?Screen::Playing:Screen::Overview;game.pause(!lab_return_play);notice.clear();}
@@ -505,11 +533,14 @@ int run_game(int argc,char** argv){
 
             float toolbar_width=playing_area.width-18,by=float(height-112);
             ui::glass_surface({25,by-6,toolbar_width,58},ui::mix(theme.panel,theme.hover,.10f),16);
-            if(ui::button({33,by,180,44},reverse_mode?"反向模式：开":"反向模式：关",ui::Button::Secondary,!game.busy()&&!job.running(),"campaign-reverse",reverse_mode))reverse_mode=!reverse_mode;
-            if(ui::button({223,by,140,44},"提示 [H]",ui::Button::Secondary,!game.busy()&&!job.running()&&game.state().hint_remaining()>0)){auto state=game.state();auto rev=game.revision();job.start([state,rev]{JobResult r;r.solve=Solver::solve(state);r.revision=rev;return r;});}
-            if(ui::button({373,by,120,44},"撤销",ui::Button::Secondary,!game.busy()&&!job.running()&&game.state().undo_remaining()>0)){game.undo();save();}
-            if(ui::icon_button({505,by+2,40,40},ui::Icon::Camera,"恢复默认视角 · F"))camera.reset();
-            if(ui::icon_button({551,by+2,40,40},ui::Icon::Xray,"空间透视 · X",true,"campaign-xray",xray))xray=!xray;
+            if(ui::button({33,by,140,44},"提示",ui::Button::Secondary,!game.busy()&&!job.running()&&game.state().hint_remaining()>0)){auto state=game.state();auto rev=game.revision();job.start([state,rev]{JobResult r;r.solve=Solver::solve(state);r.revision=rev;return r;});}
+            ui::tooltip({33,by,140,44},"campaign-hint-tip","提示 · H");
+            if(ui::button({183,by,120,44},"撤销",ui::Button::Secondary,!job.running()&&game.can_undo())){game.undo();save();}
+            ui::tooltip({183,by,120,44},"campaign-undo-tip","撤销 · Ctrl+Z");
+            DrawLineEx({321,by+10},{321,by+34},1,theme.border);
+            if(ui::icon_button({339,by+2,40,40},ui::Icon::Camera,"恢复默认视角 · F"))camera.reset();
+            if(ui::icon_button({385,by+2,40,40},ui::Icon::Xray,"空间透视 · X",true,"campaign-xray",xray))xray=!xray;
+            ui::icon_button({431,by+2,40,40},ui::Icon::Help,"左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放");
             if(ui::button({25+toolbar_width-118,by,110,44},"重置",ui::Button::Danger)){auto r=current;begin(r,campaign_mode);save();}
 
             float side_bottom=sidebar.y+sidebar.height;
@@ -520,7 +551,7 @@ int run_game(int argc,char** argv){
                 if(ui::icon_button({px+pw-56,side_bottom-54,40,40},ui::Icon::Copy,"复制关卡种子"))SetClipboardText(std::to_string(current.seed).c_str());
             }
             ui::text(ui::ellipsis(job.running()?"正在后台求解…":game.message(),playing_area.width-30,16),30,height-48,16,theme.accent);
-            ui::text("右键旋转 · 中键平移 · 滚轮缩放 · F 复位 · X 透视 · Tab 选择内部",30,height-24,14,theme.muted);
+
 
         }else if(screen==Screen::Paused){
 
@@ -559,6 +590,15 @@ int run_game(int argc,char** argv){
         page_age=std::min(1.0f,page_age+dt*5);
         if(page_age<1)DrawRectangle(0,0,width,height,Fade(background,(1-page_age)*.6f));
         ui::end_frame();ui_canvas.end();EndDrawing();
+        if(shared_space_smoke&&(shared_stage==1||shared_stage==3||shared_stage==5)){
+            auto path=executable/"shared-space-captures";std::filesystem::create_directories(path);
+            Image shot{rlReadScreenPixels(GetRenderWidth(),GetRenderHeight()),GetRenderWidth(),GetRenderHeight(),1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};int count=0;auto bytes=ExportImageToMemory(shot,".png",&count);
+            const char* name=shared_stage==1?"01-challenge-two.png":shared_stage==3?"02-lab-five.png":"03-challenge-five.png";
+            std::ofstream file(path/name,std::ios::binary);file.write(reinterpret_cast<const char*>(bytes),count);UnloadImage(shot);MemFree(bytes);
+            if(shared_stage==1){smoke_ok&=workspace.analyze();shared_stage=2;}
+            else if(shared_stage==3){workspace.model().enter_challenge();shared_stage=4;}
+            else{smoke_ok&=workspace.model().challenge().snapshot().actions.size()==5&&workspace.model().challenge().state().consistent();std::cout<<"shared_space_smoke passed="<<smoke_ok<<" challenge_steps=2 lab_steps=3 returned_steps=5 captures=3\n";break;}
+        }
         if(campaign_ui_smoke){
             auto path=executable/"campaign-ui-captures";
             if(frame==60||frame==130||frame==200||frame==250){
@@ -591,7 +631,7 @@ int run_game(int argc,char** argv){
             if(frame==66){if(resize_smoke)SetWindowSize(1920,1080);workspace.play();}
             if(frame==115)capture("03-challenge-light.png");
             if(frame==116){auto p=Solver::solve(workspace.model().challenge().state());if(!p.actions.empty()){auto a=p.actions.front();if(a.kind==ActionKind::Reverse)workspace.model().challenge().reverse(a.arrow_id);else workspace.model().challenge().request_extract(a.arrow_id);}}
-            if(frame==300){smoke_ok&=workspace.analyze();if(ux_smoke)workspace.algorithm_mode(1);else workspace.model().lab().analyze();}
+            if(frame==300){smoke_ok&=workspace.analyze();if(ux_smoke){workspace.algorithm_mode(1);workspace.model().lab().analyze_topology();}else workspace.model().lab().analyze();}
             if(ux_smoke&&frame==330&&!workspace.model().lab().busy())workspace.model().lab().step_event();
             if(frame==338&&!workspace.model().lab().busy())workspace.model().lab().play_events();
             if(frame==350)capture("04-lab-light.png");
@@ -613,7 +653,15 @@ int run_game(int argc,char** argv){
             }if(g.complete()&&++settled>25){capture("09-inline-report-dark.png");phase=2;settled=0;
                 GenerationConfig config;config.dimensions={3,3,3};config.min_length=2;config.max_length=4;config.target_fill=.2;CompositeConfig special;special.reverse_count=special.lock_count=special.symbiosis_pairs=0;special.restricted_exits=false;smoke_ok&=workspace.model().generate(config,special,105);
             }}
-            if(phase==2&&!workspace.model().generating()&&++settled>40){capture("10-generated-space-dark.png");smoke_ok&=workspace.model().epoch()==2&&workspace.model().challenge().state().consistent();std::cout<<"v2_workspace_smoke passed="<<smoke_ok<<" captures=10 generated_verified="<<(workspace.model().epoch()==2)<<" camera_retained=1 snapshot_isolated=1\n";break;}
+            if(phase==2&&!workspace.model().generating()&&++settled>40){capture("10-generated-space-dark.png");smoke_ok&=workspace.model().epoch()==2&&workspace.model().challenge().state().consistent();if(lab_clarity_smoke){
+                GenerationConfig c;c.dimensions={8,8,8};c.min_length=4;c.max_length=10;c.target_fill=.35;c.max_attempts=5000;
+                auto generated=LevelGenerator::generate(c,77);smoke_ok&=generated.status==GenerationStatus::Success;
+                if(!generated.level){smoke_ok=false;break;}
+                LevelRecord r;r.seed=generated.seed;r.config=c;r.level=*generated.level;r.reference=generated.reference_actions;
+                workspace.model().use_design(r);workspace.play();workspace.analyze();workspace.algorithm_mode(2);phase=3;settled=0;
+            }else{std::cout<<"v2_workspace_smoke passed="<<smoke_ok<<" captures=10 generated_verified="<<(workspace.model().epoch()==2)<<" camera_retained=1 trace_observation_preserved_progress=1\n";break;}}
+            if(lab_clarity_smoke&&phase==3&&++settled>40){capture("11-search-limit-dark.png");settings.dark=false;phase=4;settled=0;}
+            if(lab_clarity_smoke&&phase==4&&++settled>40){capture("12-search-limit-light.png");smoke_ok&=workspace.model().record().level.arrows.size()>SearchLimits{}.max_arrows&&!workspace.model().lab().busy()&&!workspace.model().lab().analysis()&&workspace.model().challenge().snapshot().actions.empty();std::cout<<"lab_clarity_smoke passed="<<smoke_ok<<" oversized_search_idle=1 challenge_isolated=1 captures=12\n";break;}
             if(frame>5000){smoke_ok=false;std::cout<<"v2_workspace_smoke passed=0 phase="<<phase<<'\n';break;}
         }
         ++frame;
@@ -623,7 +671,7 @@ int run_game(int argc,char** argv){
     if(screen==Screen::Playing||screen==Screen::Paused||screen==Screen::Complete)save();
 
     if(screen==Screen::Sandbox&&workspace.model().started()){try{store.save_session(workspace.model().record(),workspace.model().challenge(),false);}catch(...) {}}
-    ui_canvas.release();workspace.release();job.cancel();ui_feedback={};audio.release();menu_view.release();game_view.release();lab.release();unload_ui_font();CloseWindow();return smoke&&!smoke_ok?1:0;
+    ui_canvas.release();workspace.release();job.cancel();ui_feedback={};audio.release();menu_view.release();game_view.release();lab.release();unload_ui_font();SceneRenderer::release_shader();CloseWindow();return smoke&&!smoke_ok?1:0;
 
 }
 
