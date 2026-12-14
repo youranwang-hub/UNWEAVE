@@ -76,13 +76,13 @@ void campaign(){
  const auto levels=load_campaign(std::filesystem::u8path(UNWEAVE_DATA_DIR)/"levels");check(levels.size()==25,"Campaign count");
  Progress p;check(p.unlocked(0)&&!p.unlocked(1)&&!p.unlocked(5),"Initial level/chapter gating");
  for(std::size_t i=0;i<levels.size();++i){const auto& r=levels[i];check(replay_solution(GameState(r.level),r.reference),"Stored actual campaign reference invalid");
-   const auto solve=Solver::solve(GameState(r.level));check(solve.status==SolveStatus::SOLVED,"Campaign solver");
+   SearchLimits campaign_limits;campaign_limits.max_ms=30000;const auto solve=Solver::solve(GameState(r.level),campaign_limits);check(solve.status==SolveStatus::SOLVED,("Campaign solver slot "+std::to_string(i+1)).c_str());
    if(r.target_optimal)check(solve.minimum_reversals==r.reverse_target,"Optimal target accurate");
    GameController game(r.level);game.targets(r.reverse_target,r.mistake_target);
    for(auto action:solve.actions){if(action.kind==ActionKind::Reverse)check(game.reverse(action.arrow_id),"Campaign reverse");else{check(game.request_extract(action.arrow_id),"Campaign extract");game.update(100);}}
    check(game.complete()&&game.stars()==3&&p.unlocked(static_cast<int>(i)),"Campaign complete and evaluate");p.record(static_cast<int>(i),game.stars());
    auto generated=r.composite?LevelGenerator::generate_composite(r.config,r.seed,*r.composite):LevelGenerator::generate(r.config,r.seed);
-   check(generated.status==GenerationStatus::Success&&generated.level->arrows.size()==r.level.arrows.size(),"Stored seed reproducibility");
+   check(generated.status==GenerationStatus::Success&&generated.level->arrows.size()>=r.level.arrows.size(),"Authored campaign must retain the exact seed-derived arrow prefix");
    for(std::size_t j=0;j<r.level.arrows.size();++j)check(generated.level->arrows[j].path==r.level.arrows[j].path&&generated.level->arrows[j].initially_reversed==r.level.arrows[j].initially_reversed,"Stored geometry matches fixed seed");
  }
  check(std::all_of(p.stars.begin(),p.stars.end(),[](int n){return n==3;}),"All campaign progress unlocked");

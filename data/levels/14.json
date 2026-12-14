@@ -1,71 +1,134 @@
 {
   "chapter": 2,
   "composite": {
-    "attempts": 32,
+    "attempts": 96,
     "budget": 3,
-    "exits": false,
+    "exits": true,
     "limits": [
       16,
-      100000,
-      2000.0
+      600000,
+      30000.0
     ],
-    "locks": 0,
-    "pairs": 0,
+    "locks": 1,
+    "pairs": 2,
     "reverse": 1
   },
   "config": {
-    "attempts": 500,
+    "attempts": 15000,
     "dimensions": [
-      4,
-      4,
-      4
+      5,
+      5,
+      5
     ],
-    "fill": 0.3,
-    "max": 4,
-    "min": 2,
-    "turn": 0.5,
-    "walk": 1000
+    "fill": 0.86,
+    "max": 10,
+    "min": 6,
+    "surface": false,
+    "turn": 0.72,
+    "walk": 6000
   },
   "generator": "composite-v1",
   "level": {
     "arrows": [
       {
+        "color": 0,
         "group": null,
         "id": 1,
         "keys": [],
         "path": [
           [
-            1,
-            2,
-            1
-          ],
-          [
-            1,
             3,
-            1
+            2,
+            3
           ],
           [
-            1,
+            3,
+            3,
+            3
+          ],
+          [
+            3,
             3,
             2
+          ],
+          [
+            3,
+            4,
+            2
+          ],
+          [
+            2,
+            4,
+            2
+          ],
+          [
+            2,
+            4,
+            3
+          ],
+          [
+            2,
+            4,
+            4
           ]
         ],
         "reversed": false,
         "reversible": false
       },
       {
+        "color": 0,
         "group": null,
         "id": 2,
         "keys": [],
         "path": [
           [
             0,
+            3,
+            2
+          ],
+          [
             0,
+            3,
             1
           ],
           [
             0,
+            2,
+            1
+          ],
+          [
             0,
+            1,
+            1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            1,
+            2,
+            0
+          ],
+          [
+            2,
+            2,
+            0
+          ],
+          [
+            2,
+            3,
+            0
+          ],
+          [
+            3,
+            3,
             0
           ]
         ],
@@ -73,76 +136,174 @@
         "reversible": false
       },
       {
+        "color": 0,
         "group": null,
         "id": 3,
         "keys": [],
         "path": [
           [
-            0,
             2,
+            1,
+            2
+          ],
+          [
+            3,
+            1,
+            2
+          ],
+          [
+            3,
+            1,
             1
           ],
           [
-            0,
+            3,
+            1,
+            0
+          ],
+          [
             2,
-            2
+            1,
+            0
+          ],
+          [
+            2,
+            1,
+            1
+          ],
+          [
+            2,
+            2,
+            1
           ]
         ],
-        "reversed": false,
-        "reversible": false
+        "reversed": true,
+        "reversible": true
       },
       {
+        "color": 0,
         "group": null,
         "id": 4,
         "keys": [],
         "path": [
           [
+            1,
             0,
-            2,
-            3
+            4
+          ],
+          [
+            0,
+            0,
+            4
+          ],
+          [
+            0,
+            1,
+            4
           ],
           [
             1,
+            1,
+            4
+          ],
+          [
             2,
-            3
+            1,
+            4
           ],
           [
             2,
             2,
-            3
+            4
           ],
           [
+            2,
             3,
-            2,
-            3
+            4
           ]
         ],
         "reversed": false,
         "reversible": false
       },
       {
+        "color": 0,
         "group": null,
         "id": 5,
         "keys": [],
         "path": [
           [
-            1,
-            1,
+            4,
+            2,
+            0
+          ],
+          [
+            4,
+            2,
             1
           ],
           [
-            0,
-            1,
+            4,
+            3,
             1
           ],
           [
-            0,
-            1,
+            4,
+            3,
             2
           ],
           [
-            0,
-            1,
+            4,
+            3,
+            3
+          ],
+          [
+            4,
+            3,
+            4
+          ],
+          [
+            4,
+            4,
+            4
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": null,
+        "id": 6,
+        "keys": [],
+        "path": [
+          [
+            3,
+            4,
+            0
+          ],
+          [
+            3,
+            4,
+            1
+          ],
+          [
+            4,
+            4,
+            1
+          ],
+          [
+            4,
+            4,
+            2
+          ],
+          [
+            4,
+            4,
+            3
+          ],
+          [
+            3,
+            4,
             3
           ]
         ],
@@ -150,44 +311,57 @@
         "reversible": false
       },
       {
-        "group": null,
-        "id": 6,
-        "keys": [],
-        "path": [
-          [
-            1,
-            1,
-            2
-          ],
-          [
-            1,
-            2,
-            2
-          ]
-        ],
-        "reversed": false,
-        "reversible": false
-      },
-      {
+        "color": 0,
         "group": null,
         "id": 7,
         "keys": [],
         "path": [
           [
             1,
-            0,
-            1
+            4,
+            3
           ],
           [
             1,
+            3,
+            3
+          ],
+          [
+            1,
+            3,
+            4
+          ],
+          [
             0,
-            2
+            3,
+            4
+          ],
+          [
+            0,
+            4,
+            4
+          ],
+          [
+            0,
+            4,
+            3
+          ],
+          [
+            0,
+            3,
+            3
+          ],
+          [
+            0,
+            2,
+            3
           ]
         ],
         "reversed": false,
         "reversible": false
       },
       {
+        "color": 0,
         "group": null,
         "id": 8,
         "keys": [],
@@ -204,25 +378,504 @@
           ],
           [
             0,
+            1,
+            3
+          ],
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            1,
+            1,
+            2
+          ],
+          [
+            1,
+            1,
+            3
+          ],
+          [
+            2,
+            1,
+            3
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": null,
+        "id": 9,
+        "keys": [],
+        "path": [
+          [
+            3,
+            0,
+            1
+          ],
+          [
+            3,
+            0,
+            0
+          ],
+          [
+            4,
+            0,
+            0
+          ],
+          [
+            4,
+            0,
+            1
+          ],
+          [
+            4,
+            1,
+            1
+          ],
+          [
+            4,
+            1,
+            2
+          ],
+          [
+            4,
+            2,
+            2
+          ],
+          [
+            4,
+            2,
+            3
+          ],
+          [
+            4,
+            1,
+            3
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": null,
+        "id": 10,
+        "keys": [],
+        "path": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            1,
+            1,
+            1
+          ],
+          [
+            1,
+            1,
+            0
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": null,
+        "id": 11,
+        "keys": [],
+        "path": [
+          [
+            3,
+            4,
+            4
+          ],
+          [
+            3,
+            3,
+            4
+          ],
+          [
+            3,
+            2,
+            4
+          ],
+          [
+            4,
+            2,
+            4
+          ],
+          [
+            4,
+            1,
+            4
+          ],
+          [
+            3,
+            1,
+            4
+          ],
+          [
+            3,
+            1,
+            3
+          ],
+          [
+            3,
+            0,
+            3
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": 2,
+        "id": 12,
+        "keys": [],
+        "path": [
+          [
+            1,
+            2,
+            4
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            2,
+            2,
+            3
+          ],
+          [
+            2,
+            3,
+            3
+          ],
+          [
+            2,
+            3,
+            2
+          ],
+          [
+            2,
+            2,
+            2
+          ],
+          [
+            1,
+            2,
+            2
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": 2,
+        "id": 13,
+        "keys": [
+          15
+        ],
+        "path": [
+          [
+            1,
+            3,
+            0
+          ],
+          [
+            1,
+            3,
+            1
+          ],
+          [
+            1,
+            3,
+            2
+          ],
+          [
+            1,
+            4,
+            2
+          ],
+          [
+            1,
+            4,
+            1
+          ],
+          [
+            0,
+            4,
+            1
+          ],
+          [
+            0,
+            4,
+            2
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": 1,
+        "id": 14,
+        "keys": [],
+        "path": [
+          [
+            3,
+            0,
+            2
+          ],
+          [
+            4,
+            0,
+            2
+          ],
+          [
+            4,
+            0,
+            3
+          ],
+          [
+            4,
+            0,
+            4
+          ],
+          [
+            3,
+            0,
+            4
+          ],
+          [
+            2,
+            0,
+            4
+          ],
+          [
+            2,
+            0,
+            3
+          ],
+          [
+            2,
             0,
             2
           ]
         ],
-        "reversed": true,
-        "reversible": true
+        "reversed": false,
+        "reversible": false
+      },
+      {
+        "color": 0,
+        "group": 1,
+        "id": 15,
+        "keys": [],
+        "path": [
+          [
+            2,
+            4,
+            0
+          ],
+          [
+            2,
+            4,
+            1
+          ],
+          [
+            2,
+            3,
+            1
+          ],
+          [
+            3,
+            3,
+            1
+          ],
+          [
+            3,
+            2,
+            1
+          ],
+          [
+            3,
+            2,
+            2
+          ]
+        ],
+        "reversed": false,
+        "reversible": false
       }
     ],
+    "color_changers": [],
     "dimensions": [
-      4,
-      4,
-      4
+      5,
+      5,
+      5
     ],
-    "exits": [],
+    "exits": [
+      {
+        "cell": [
+          0,
+          0,
+          2
+        ],
+        "direction": 1
+      },
+      {
+        "cell": [
+          2,
+          4,
+          0
+        ],
+        "direction": 5
+      },
+      {
+        "cell": [
+          1,
+          2,
+          4
+        ],
+        "direction": 4
+      },
+      {
+        "cell": [
+          1,
+          3,
+          0
+        ],
+        "direction": 5
+      },
+      {
+        "cell": [
+          3,
+          4,
+          4
+        ],
+        "direction": 2
+      },
+      {
+        "cell": [
+          0,
+          0,
+          0
+        ],
+        "direction": 1
+      },
+      {
+        "cell": [
+          3,
+          0,
+          4
+        ],
+        "direction": 4
+      },
+      {
+        "cell": [
+          4,
+          0,
+          3
+        ],
+        "direction": 0
+      },
+      {
+        "cell": [
+          1,
+          4,
+          3
+        ],
+        "direction": 2
+      },
+      {
+        "cell": [
+          3,
+          4,
+          0
+        ],
+        "direction": 5
+      },
+      {
+        "cell": [
+          4,
+          2,
+          0
+        ],
+        "direction": 5
+      },
+      {
+        "cell": [
+          4,
+          0,
+          4
+        ],
+        "direction": 0
+      },
+      {
+        "cell": [
+          0,
+          1,
+          2
+        ],
+        "direction": 1
+      },
+      {
+        "cell": [
+          0,
+          3,
+          4
+        ],
+        "direction": 4
+      },
+      {
+        "cell": [
+          3,
+          0,
+          3
+        ],
+        "direction": 3
+      }
+    ],
+    "mirrors": [],
+    "obstacles": [],
+    "prisms": [],
     "rules": {
       "hint": 3,
-      "restricted": false,
+      "restricted": true,
       "reverse": 3,
       "undo": 5
+    },
+    "surface_arrows": [],
+    "surface_pieces": [],
+    "surface_tracks": [],
+    "visual": {
+      "color_cycle": 0.0,
+      "color_swap": 0.0
     }
   },
   "mistake_target": 0,
@@ -230,43 +883,189 @@
   "optimal": true,
   "reference": [
     {
-      "id": 8,
-      "kind": 1
-    },
-    {
-      "id": 8,
-      "kind": 0
-    },
-    {
-      "id": 7,
-      "kind": 0
-    },
-    {
-      "id": 6,
-      "kind": 0
-    },
-    {
-      "id": 5,
-      "kind": 0
-    },
-    {
-      "id": 4,
-      "kind": 0
-    },
-    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
       "id": 3,
-      "kind": 0
+      "kind": 1,
+      "to": [
+        0,
+        0
+      ]
     },
     {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 15,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 13,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 11,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 10,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 9,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 8,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 7,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 6,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 5,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 4,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
+      "id": 3,
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
       "id": 2,
-      "kind": 0
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
     },
     {
+      "face": 4,
+      "from": [
+        0,
+        0
+      ],
       "id": 1,
-      "kind": 0
+      "kind": 0,
+      "to": [
+        0,
+        0
+      ]
     }
   ],
   "reverse_target": 1,
-  "seed": 2337,
+  "seed": 120503,
   "version": 1
 }

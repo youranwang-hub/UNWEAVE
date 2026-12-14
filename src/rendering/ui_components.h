@@ -14,6 +14,10 @@ struct Tokens {
 enum class Button { Primary, Secondary, Ghost, Text=Ghost, Icon, Danger };
 inline Rectangle input_clip{0,0,100000,100000};
 inline bool blocked=false;
+inline bool pointer_captured=false;
+// Opt-in treatment for the Sandbox. Other screens retain their established style.
+inline bool glass_style=false;
+struct GlassScope { bool previous=glass_style; GlassScope(){glass_style=true;} ~GlassScope(){glass_style=previous;} };
 inline std::string active_control;
 inline float delta=1.0f/60;
 struct FocusItem{std::string key;Rectangle area;};
@@ -22,14 +26,15 @@ inline std::string focused_control,tip_key,tip_text,previous_tip;
 inline bool keyboard_focus=false;
 inline float tip_age=0;
 inline Rectangle tip_area{};
-inline bool inside_clip(Rectangle r){return r.x>=input_clip.x&&r.y>=input_clip.y&&r.x+r.width<=input_clip.x+input_clip.width&&r.y+r.height<=input_clip.y+input_clip.height;}
+inline bool inside_clip(Rectangle r){constexpr float epsilon=.5f;return r.x>=input_clip.x-epsilon&&r.y>=input_clip.y-epsilon&&r.x+r.width<=input_clip.x+input_clip.width+epsilon&&r.y+r.height<=input_clip.y+input_clip.height+epsilon;}
 inline void focus_item(const std::string& key,Rectangle r,bool enabled){if(enabled&&!blocked&&inside_clip(r))focus_items.push_back({key,r});}
-inline bool focus_activate(const std::string& key){return !blocked&&keyboard_focus&&focused_control==key&&IsKeyPressed(KEY_ENTER);}
+inline bool focus_activate(const std::string& key){return !blocked&&!pointer_captured&&keyboard_focus&&focused_control==key&&IsKeyPressed(KEY_ENTER);}
 inline void focus_ring(const std::string& key,Rectangle r,Color color=theme.accent){if(!blocked&&keyboard_focus&&focused_control==key){Rectangle ring{r.x+2,r.y+2,r.width-4,r.height-4};DrawRectangleRoundedLinesEx(ring,std::min(1.0f,12/std::max(1.0f,r.height)),12,1.5f,color);}}
-inline void tooltip(Rectangle r,const std::string& key,const std::string& message){if(!blocked&&inside_clip(r)&&CheckCollisionPointRec(display::mouse(),r)){tip_key=key;tip_text=message;tip_area=r;}}
+inline void tooltip(Rectangle r,const std::string& key,const std::string& message){if(!blocked&&!pointer_captured&&inside_clip(r)&&CheckCollisionPointRec(display::mouse(),r)){tip_key=key;tip_text=message;tip_area=r;}}
 
 inline std::unordered_map<std::string,float> motions;
 inline void frame(float dt){
+    pointer_captured=false;SetMouseCursor(MOUSE_CURSOR_DEFAULT);
     delta=std::clamp(dt,0.0f,0.1f);input_clip={0,0,100000,100000};blocked=false;
     bool pointer_on_controls=false;for(const auto& item:focus_items)pointer_on_controls|=CheckCollisionPointRec(display::mouse(),item.area);
     if(IsKeyPressed(KEY_TAB)&&!focus_items.empty()&&(pointer_on_controls||keyboard_focus)){
@@ -42,11 +47,20 @@ inline void frame(float dt){
     focus_items.clear();tip_key.clear();tip_text.clear();
     if(!IsMouseButtonDown(MOUSE_BUTTON_LEFT)&&!IsMouseButtonReleased(MOUSE_BUTTON_LEFT))active_control.clear();
 }
-inline bool over(Rectangle r){return !blocked&&CheckCollisionPointRec(display::mouse(),r)&&CheckCollisionPointRec(display::mouse(),input_clip);}
+inline bool over(Rectangle r){return !blocked&&!pointer_captured&&CheckCollisionPointRec(display::mouse(),r)&&CheckCollisionPointRec(display::mouse(),input_clip);}
 inline float ease(const std::string& id,float target){auto& v=motions[id];v+=(target-v)*(1-std::exp(-Tokens::transition*delta));return v;}
 inline Color mix(Color a,Color b,float t){return {static_cast<unsigned char>(a.r+(b.r-a.r)*t),static_cast<unsigned char>(a.g+(b.g-a.g)*t),static_cast<unsigned char>(a.b+(b.b-a.b)*t),255};}
 inline void box(Rectangle r,Color fill,float radius=Tokens::radius){DrawRectangleRounded(r,std::min(1.0f,2*radius/std::max(1.0f,std::min(r.width,r.height))),12,fill);}
 inline void outline(Rectangle r,Color c){DrawRectangleRoundedLinesEx(r,std::min(1.0f,2*Tokens::radius/std::max(1.0f,std::min(r.width,r.height))),12,1,c);}
+inline void glass_surface(Rectangle r,Color tint,float radius=14,bool raised=true){
+    bool dark=theme.background.r<50;
+    if(raised){box({r.x,r.y+3,r.width,r.height},Fade(theme.ink,dark?.09f:.035f),radius);box({r.x,r.y+1,r.width,r.height},Fade(theme.accent,.035f),radius);}
+    box(r,Fade(tint,dark?.87f:.88f),radius);
+    float rounding=std::min(1.0f,2*radius/std::max(1.0f,std::min(r.width,r.height)));
+    DrawRectangleRoundedLinesEx(r,rounding,20,1, mix(theme.border,theme.panel,dark?.22f:.50f));
+    Rectangle inner{r.x+1,r.y+1,r.width-2,r.height-2};
+    DrawRectangleRoundedLinesEx(inner,rounding,20,1,Fade(WHITE,dark?.025f:.62f));
+}
 inline void text(const std::string& s,float x,float y,int size=Tokens::body,Color c=theme.ink){if(y<input_clip.y||y+ui_font_size(size)>input_clip.y+input_clip.height)return;ui_text(s.c_str(),int(x),int(y),size,c);}
 inline void label(const std::string& s,float x,float y){text(s,x,y,Tokens::caption,theme.muted);}
 inline Color danger_ink(){return theme.background.r<50?Color{239,157,164,255}:Color{163,49,69,255};}
@@ -61,8 +75,12 @@ inline bool button(Rectangle r,const std::string& s,Button style=Button::Seconda
     Color fill=style==Button::Primary?theme.accent:style==Button::Danger?danger_fill():selected?theme.hover:theme.panel;
     if(!enabled){fill=theme.disabled;ink=theme.muted;}
     else{fill=mix(fill,style==Button::Primary?mix(theme.accent,theme.ink,.12f):style==Button::Danger?mix(danger_fill(),danger_ink(),.12f):theme.hover,h);fill=mix(fill,style==Button::Primary?mix(theme.accent,theme.ink,.2f):theme.pressed,press*.65f);}
-    if(ghost){if(h>.01f||selected)box(r,Fade(theme.hover,selected?1:h));ink=enabled?(selected||hover?theme.accent:theme.muted):theme.muted;}else box(r,fill,style==Button::Primary?Tokens::large_radius:Tokens::radius);
-    if(style==Button::Secondary||style==Button::Danger)outline(r,style==Button::Danger?mix(theme.border,danger_ink(),.65f):mix(theme.border,theme.accent,std::max(h,selected?1.0f:0.0f)));
+    if(ghost){if(h>.01f||selected)box(r,Fade(theme.hover,selected?1:h),12);ink=enabled?(selected||hover?theme.accent:theme.muted):theme.muted;}
+    else if(glass_style){
+        if(style==Button::Primary){box({r.x,r.y+2,r.width,r.height},Fade(theme.accent,enabled?.16f:.03f),14);box(r,fill,14);DrawLineEx({r.x+15,r.y+1},{r.x+r.width-15,r.y+1},1,Fade(WHITE,enabled?.20f:.08f));}
+        else glass_surface(r,enabled?mix(fill,theme.panel,.15f):mix(theme.background,theme.panel,.48f),12,enabled);
+    }else box(r,fill,style==Button::Primary?Tokens::large_radius:Tokens::radius);
+    if((style==Button::Secondary||style==Button::Danger)&&(!glass_style||hover||selected||style==Button::Danger))outline(r,style==Button::Danger?mix(theme.border,danger_ink(),.4f):mix(theme.border,theme.accent,std::max(h*.6f,selected?.7f:0.0f)));
     int size=Tokens::body;while(size>12&&ui_measure(s,size,TypeRole::Button).x>r.width-32)--size;
     auto measured=ui_measure(s,size,TypeRole::Button);if(r.y>=input_clip.y&&r.y+r.height<=input_clip.y+input_clip.height)ui_text_role(s.c_str(),int(r.x+(r.width-measured.x)/2),int(r.y+(r.height-ui_font_size(size))/2),size,ink,TypeRole::Button);
     if(enabled)focus_ring(key,r,style==Button::Primary?theme.background:theme.accent);
@@ -111,9 +129,10 @@ inline bool segment(Rectangle r,const std::string& s,bool active,bool enabled=tr
     enabled=enabled&&!blocked&&inside_clip(r);
     std::string key="tab:"+s+std::to_string(int(r.x));focus_item(key,r,enabled);
     float t=ease("segment:"+s,active?1.0f:0.0f),h=ease(key+":hover",enabled&&over(r)?1.0f:0.0f);
-    if(t>.01f||h>.01f)box(r,Fade(theme.hover,std::max(t,h*.5f)),6);
+    if(glass_style){if(t>.01f)glass_surface(r,mix(theme.background,theme.panel,.82f),11);else if(h>.01f)box(r,Fade(theme.panel,h*.45f),11);}
+    else if(t>.01f||h>.01f)box(r,Fade(theme.hover,std::max(t,h*.5f)),6);
     if(enabled&&over(r)&&IsMouseButtonDown(MOUSE_BUTTON_LEFT))box(r,theme.pressed,5);
-    if(t>.01f){float inset=14+(1-t)*r.width*.22f;DrawRectangle(int(r.x+inset),int(r.y+r.height-3),std::max(1,int(r.width-2*inset)),2,Fade(theme.accent,t));}
+    if(t>.01f&&!glass_style){float inset=14+(1-t)*r.width*.22f;DrawRectangle(int(r.x+inset),int(r.y+r.height-3),std::max(1,int(r.width-2*inset)),2,Fade(theme.accent,t));}
     float w=ui_measure(s,17,active?TypeRole::Button:TypeRole::Body).x;
     if(inside_clip(r))ui_text_role(s.c_str(),int(r.x+(r.width-w)/2),int(r.y+(r.height-ui_font_size(17))/2),17,active&&enabled?theme.accent:theme.muted,active?TypeRole::Button:TypeRole::Body);
     if(enabled&&over(r)&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT))active_control=key;
@@ -126,7 +145,14 @@ inline bool toggle(Rectangle r,bool& value){
     float t=ease(key+":value",value?1.0f:0.0f);box(r,mix(theme.border,theme.accent,t),r.height/2);DrawCircleV({r.x+r.height/2+(r.width-r.height)*t,r.y+r.height/2},r.height/2-3,theme.panel);
     focus_ring(key,r);if((hover&&IsMouseButtonReleased(MOUSE_BUTTON_LEFT)&&active_control==key)||focus_activate(key)){value=!value;if(ui_feedback)ui_feedback();return true;}return false;
 }
-inline bool stepper(Rectangle r,int& value,int low,int high){bool changed=false;float w=32;if(button({r.x,r.y,w,r.height},"−",Button::Secondary,value>low)){--value;changed=true;}if(button({r.x+r.width-w,r.y,w,r.height},"+",Button::Secondary,value<high)){++value;changed=true;}text(std::to_string(value),r.x+w+10,r.y+(r.height-ui_font_size(Tokens::body))/2);return changed;}
+inline bool stepper(Rectangle r,int& value,int low,int high){
+    bool changed=false;float w=32;
+    if(button({r.x,r.y,w,r.height},"−",Button::Secondary,value>low)){--value;changed=true;}
+    if(button({r.x+r.width-w,r.y,w,r.height},"+",Button::Secondary,value<high)){++value;changed=true;}
+    auto number=std::to_string(value);float tw=ui_measure(number,Tokens::body,TypeRole::Numeric).x;
+    if(inside_clip(r))ui_text_role(number.c_str(),int(r.x+(r.width-tw)/2),int(r.y+(r.height-ui_font_size(Tokens::body))/2),Tokens::body,theme.ink,TypeRole::Numeric);
+    return changed;
+}
 inline bool slider(Rectangle r,float& value,float low,float high,const std::string& id){
     focus_item(id,r,true);focus_ring(id,r);if(!blocked&&keyboard_focus&&focused_control==id){float step=(high-low)/100;if(IsKeyPressed(KEY_LEFT)){value=std::max(low,value-step);return true;}if(IsKeyPressed(KEY_RIGHT)){value=std::min(high,value+step);return true;}}
     float fraction=std::clamp((value-low)/(high-low),0.0f,1.0f);box({r.x,r.y+r.height/2-3,r.width,6},theme.disabled,3);box({r.x,r.y+r.height/2-3,std::max(1.0f,r.width*fraction),6},blocked?theme.border:theme.accent,3);DrawCircleV({r.x+r.width*fraction,r.y+r.height/2},7,theme.panel);DrawCircleLines(int(r.x+r.width*fraction),int(r.y+r.height/2),7,theme.accent);

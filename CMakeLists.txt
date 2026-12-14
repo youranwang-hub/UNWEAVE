@@ -141,6 +141,7 @@ if(BUILD_TESTING)
     target_link_libraries(unweave_sandbox_tests PRIVATE unweave_application)
     target_compile_definitions(unweave_sandbox_tests PRIVATE UNWEAVE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
     add_test(NAME sandbox_session_isolation COMMAND unweave_sandbox_tests)
+    add_test(NAME sandbox_generation_reliability COMMAND unweave_sandbox_tests generation)
 
     add_executable(unweave_lab_tests tests/lab_tests.cpp)
     target_link_libraries(unweave_lab_tests PRIVATE unweave_application)

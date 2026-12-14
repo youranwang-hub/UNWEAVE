@@ -1,4 +1,7 @@
 #include "rendering/prototype.h"
+#include "application/arrow_editor.h"
+#include "rendering/editor_coordinates.h"
+#include "rendering/workspace_layout.h"
 #include "rendering/scene_viewport.h"
 #include "rendering/graph_layout.h"
 #include "raymath.h"
@@ -8,6 +11,10 @@
 using namespace unweave;using namespace unweave::view;
 int main(){try{
  auto check=[](bool ok,const char*s){if(!ok)throw std::runtime_error(s);};
+ check(EditorCoordinates::display({2,3,4})==Point3D{2,4,3},"Editor Z-up display");check(EditorCoordinates::engine({2,4,3})==Point3D{2,3,4},"Editor coordinate input mapping");check(EditorCoordinates::engine(EditorCoordinates::display({1,6,3}))==Point3D{1,6,3},"Editor coordinates round trip");
+ WorkspaceLayout panes;for(float width:{1280.0f,1600.0f,1920.0f})for(int mode=0;mode<4;++mode){panes.drag(width,mode,-100);check(panes.boundary(width,mode)>=460,"Divider scene lower bound");panes.drag(width,mode,10000);check(width-panes.boundary(width,mode)>=WorkspaceLayout::minimum_panel(mode)-.01f,"Divider panel lower bound");}
+ panes.drag(1280,0,700);panes.drag(1280,1,800);check(std::abs(panes.boundary(1280,0)-700)<.01f&&std::abs(panes.boundary(1280,1)-800)<.01f,"Per-mode divider retention");check(std::abs(panes.boundary(1600,0)-875)<.01f,"Divider relative window scaling");
+ ArrowEditor editor;check(editor.click({0,0,0})&&!editor.click({2,2,2}),"Editor adjacency");check(editor.click({1,0,0})&&editor.finish(),"Editor path commit");check(!editor.click({0,0,0}),"Editor occupancy");check(Solver::solve(GameState(editor.level())).status==SolveStatus::SOLVED,"Editor real solve");check(editor.erase({1,0,0})&&editor.level().arrows.empty(),"Editor erase");
  DependencyGraph chain({3,7,11,19});chain.add_edge(3,7);chain.add_edge(7,11);chain.add_edge(3,19);auto layout=layout_graph(chain);
  check(layout.nodes[0].layer<layout.nodes[1].layer&&layout.nodes[1].layer<layout.nodes[2].layer,"Graph prerequisite layering");
  DependencyGraph cycle({1,2,3});cycle.add_edge(1,2);cycle.add_edge(2,1);cycle.add_edge(2,3);auto cyclic=layout_graph(cycle);

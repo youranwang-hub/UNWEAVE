@@ -1,6 +1,29 @@
 #include "application/quality.h"
 #include <iostream>
+#include <chrono>
 namespace unweave {
+GenerationResult generate_sandbox_space(const GenerationConfig& c,std::uint32_t seed,const CompositeConfig& special,const std::function<bool()>& cancelled){
+    const auto start=std::chrono::steady_clock::now();
+    GenerationResult result;result.config=c;result.seed=seed;
+    // A bounded deterministic sequence. The published seed is always the seed of the
+    // accepted candidate, so it can be reproduced directly with generate_quality.
+    constexpr unsigned candidate_limit=16;
+    constexpr double elapsed_limit_ms=8000;
+    for(unsigned i=0;i<candidate_limit;++i){
+        if(cancelled&&cancelled())break;
+        result=generate_quality(c,seed+i,special);
+        if(result.status==GenerationStatus::Success)break;
+        // These checks describe invalid user parameters. An InvalidConfig reported
+        // after base generation (too few arrows for mechanisms) may improve next seed.
+        if(result.status==GenerationStatus::InvalidConfig&&
+           (result.generator_version!="composite-v1"||result.message!="Invalid composite mechanism counts or budget"||
+            special.reverse_budget<0||special.reverse_count>std::size_t(special.reverse_budget)||special.max_injection_attempts==0))break;
+        auto elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        if(elapsed>=elapsed_limit_ms)break;
+    }
+    result.elapsed_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+    return result;
+}
 GenerationResult generate_quality(const GenerationConfig& c,std::uint32_t seed,const CompositeConfig& special){
     const bool complex=special.reverse_count||special.lock_count||special.symbiosis_pairs||special.restricted_exits;
     auto r=complex?LevelGenerator::generate_composite(c,seed,special):LevelGenerator::generate(c,seed);
