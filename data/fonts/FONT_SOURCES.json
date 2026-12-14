@@ -29,26 +29,26 @@
   },
   "outputs": {
     "UnweaveSans-Regular.ttf": {
-      "sha256": "eab5a654338f34e7319bf51de26529d2d1a58e1db8cdd8b45b3ce84793e61edc",
-      "bytes": 199052,
+      "sha256": "55f8c3fc081af18975068f06c864ce74cee4dcf32411c1ed387c6c1cfcd4d3dc",
+      "bytes": 210092,
       "weight": 400
     },
     "UnweaveSans-Semibold.ttf": {
-      "sha256": "882432b122528f46135a368864df9e3d496f05d65b5702c1e96ba892fd6469d8",
-      "bytes": 198980,
+      "sha256": "7c3f63e829a9df6fe3a9fa08266cdd6145c0f0d1d063bd8cdb741630199ac7b6",
+      "bytes": 210016,
       "weight": 600
     },
     "UnweaveDisplay-Semibold.ttf": {
-      "sha256": "22485a9bea82bf929f147e82a55bfbc13442fc197d30574c7b869f721c30d054",
+      "sha256": "c349933ab0cd9a9de4991ebee891a9c6ca13d2bb35716622a0bb511a0dff6af5",
       "bytes": 28292,
       "weight": 600
     },
     "UnweaveMono-Regular.ttf": {
-      "sha256": "a23a97ec836993c1f0a504bbc29250de9fae490d10e179f0d614071d8b309744",
+      "sha256": "8fa7f68bd3b1f1fc803682f5a4d1683d73eb0274d887bc060eb3a0c72bf16ebd",
       "bytes": 45724,
       "weight": 400
     }
   },
-  "glyph_count": 575,
+  "glyph_count": 616,
   "fonttools_version": "4.62.1"
 }

@@ -13,7 +13,34 @@ void identical(const ControllerSnapshot& a,const ControllerSnapshot& b){
  for(std::size_t i=0;i<a.expected_states.size();++i)check(a.expected_states[i].removed==b.expected_states[i].removed&&a.expected_states[i].reversed==b.expected_states[i].reversed,"Challenge state changed by analysis");
 }
 }
-int main(){try{
+int main(int argc,char** argv){try{
+ if(argc>1&&std::string(argv[1])=="generation"){
+  for(int i=0;i<4;++i){
+   GenerationConfig c;c.dimensions={3+i,3+i,3+i};c.target_fill=i?.45+.025*i:.2;c.min_length=i?6:2;c.max_length=i?14:4;c.turn_probability=.75;c.max_attempts=5000;
+   CompositeConfig special;special.reverse_count=i?1:0;special.lock_count=i>1?1:0;special.symbiosis_pairs=i>1?1:0;special.restricted_exits=i>1;
+   int passed=0,selected=0;for(unsigned seed=100;seed<108;++seed){
+    auto first=generate_quality(c,seed,special);passed+=first.status==GenerationStatus::Success;
+    auto r=generate_sandbox_space(c,seed,special);selected+=r.status==GenerationStatus::Success;
+    std::cout<<"template="<<i<<" request="<<seed<<" seed="<<r.seed<<" status="<<int(r.status)<<" ms="<<r.elapsed_ms<<std::endl;
+    check(r.status==GenerationStatus::Success&&r.level.has_value(),"Preset failed bounded candidate selection");
+    check(replay_solution(GameState(*r.level),r.reference_actions),"Selected candidate failed real replay");
+    check(r.config.dimensions==c.dimensions&&r.config.target_fill==c.target_fill&&r.config.min_length==c.min_length&&r.config.max_length==c.max_length&&r.config.turn_probability==c.turn_probability,"Candidate selection changed user settings");
+    auto reproduced=generate_quality(r.config,r.seed,special);
+    check(reproduced.status==GenerationStatus::Success&&reproduced.level->arrows.size()==r.level->arrows.size(),"Published seed not reproducible");
+    for(std::size_t j=0;j<r.level->arrows.size();++j)check(reproduced.level->arrows[j].path==r.level->arrows[j].path,"Published seed geometry changed");
+   }
+   std::cout<<"template="<<i<<" before="<<passed<<"/8 after="<<selected<<"/8"<<std::endl;
+  }
+  CompositeConfig ordinary;ordinary.reverse_count=ordinary.lock_count=ordinary.symbiosis_pairs=0;ordinary.restricted_exits=false;
+  GenerationConfig impossible;impossible.dimensions={6,6,6};impossible.target_fill=.1;impossible.min_length=impossible.max_length=6;impossible.turn_probability=0;impossible.max_attempts=100;
+  unsigned attempts=0;
+  auto exhausted=generate_sandbox_space(impossible,100,ordinary,[&]{++attempts;return false;});
+  check(exhausted.status!=GenerationStatus::Success&&!exhausted.level&&attempts>0&&attempts<=16,"Exhausted selection published a rejected level or exceeded budget");
+  auto cancelled=generate_sandbox_space(impossible,100,ordinary,[]{return true;});
+  check(!cancelled.level,"Cancelled selection published a candidate");
+  std::cout<<"bounded failure and cancellation passed"<<std::endl;
+  return 0;
+ }
  auto levels=load_campaign(std::filesystem::u8path(UNWEAVE_DATA_DIR)/"levels");SandboxSession session(levels.at(10));session.start();
  auto& challenge=session.challenge();
  // Exercise multiple real operations, including reversed orientation and removed occupancy.

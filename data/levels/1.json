@@ -1,103 +1,245 @@
-{
-  "chapter": 0,
-  "composite": null,
-  "config": {
-    "attempts": 500,
-    "dimensions": [
-      3,
-      3,
-      3
-    ],
-    "fill": 0.25,
-    "max": 4,
-    "min": 2,
-    "turn": 0.5,
-    "walk": 1000
-  },
-  "generator": "ordinary-v1",
-  "level": {
-    "arrows": [
-      {
-        "group": null,
-        "id": 1,
-        "keys": [],
-        "path": [
-          [
-            2,
-            0,
-            2
-          ],
-          [
-            2,
-            0,
-            1
-          ],
-          [
-            1,
-            0,
-            1
-          ]
-        ],
-        "reversed": false,
-        "reversible": false
-      },
-      {
-        "group": null,
-        "id": 2,
-        "keys": [],
-        "path": [
-          [
-            2,
-            1,
-            0
-          ],
-          [
-            2,
-            0,
-            0
-          ],
-          [
-            1,
-            0,
-            0
-          ],
-          [
-            1,
-            1,
-            0
-          ]
-        ],
-        "reversed": false,
-        "reversible": false
-      }
-    ],
-    "dimensions": [
-      3,
-      3,
-      3
-    ],
-    "exits": [],
-    "rules": {
-      "hint": 3,
-      "restricted": false,
-      "reverse": 0,
-      "undo": 5
-    }
-  },
-  "mistake_target": 0,
-  "number": 1,
-  "optimal": true,
-  "reference": [
-    {
-      "id": 2,
-      "kind": 0
-    },
-    {
-      "id": 1,
-      "kind": 0
-    }
-  ],
-  "reverse_target": 0,
-  "seed": 1000,
-  "version": 1
+﻿{
+    "chapter":  0,
+    "composite":  null,
+    "config":  {
+                   "attempts":  5000,
+                   "dimensions":  [
+                                      5,
+                                      5,
+                                      5
+                                  ],
+                   "fill":  0.45,
+                   "max":  9,
+                   "min":  5,
+                   "surface":  false,
+                   "turn":  0.55,
+                   "walk":  2000
+               },
+    "generator":  "ordinary-v1",
+    "level":  {
+                  "arrows":  [
+                                 {
+                                     "color":  0,
+                                     "group":  null,
+                                     "id":  1,
+                                     "keys":  [
+
+                                              ],
+                                     "path":  [
+                                                  [
+                                                      2,
+                                                      3,
+                                                      3
+                                                  ],
+                                                  [
+                                                      3,
+                                                      3,
+                                                      3
+                                                  ],
+                                                  [
+                                                      3,
+                                                      4,
+                                                      3
+                                                  ],
+                                                  [
+                                                      3,
+                                                      4,
+                                                      4
+                                                  ],
+                                                  [
+                                                      2,
+                                                      4,
+                                                      4
+                                                  ],
+                                                  [
+                                                      1,
+                                                      4,
+                                                      4
+                                                  ],
+                                                  [
+                                                      1,
+                                                      4,
+                                                      3
+                                                  ]
+                                              ],
+                                     "reversed":  false,
+                                     "reversible":  false
+                                 },
+                                 {
+                                     "color":  0,
+                                     "group":  null,
+                                     "id":  2,
+                                     "keys":  [
+
+                                              ],
+                                     "path":  [
+                                                  [
+                                                      0,
+                                                      2,
+                                                      0
+                                                  ],
+                                                  [
+                                                      1,
+                                                      2,
+                                                      0
+                                                  ],
+                                                  [
+                                                      2,
+                                                      2,
+                                                      0
+                                                  ],
+                                                  [
+                                                      2,
+                                                      2,
+                                                      1
+                                                  ],
+                                                  [
+                                                      1,
+                                                      2,
+                                                      1
+                                                  ],
+                                                  [
+                                                      0,
+                                                      2,
+                                                      1
+                                                  ]
+                                              ],
+                                     "reversed":  false,
+                                     "reversible":  false
+                                 },
+                                 {
+                                     "color":  0,
+                                     "group":  null,
+                                     "id":  3,
+                                     "keys":  [
+
+                                              ],
+                                     "path":  [
+                                                  [
+                                                      1,
+                                                      1,
+                                                      4
+                                                  ],
+                                                  [
+                                                      0,
+                                                      1,
+                                                      4
+                                                  ],
+                                                  [
+                                                      0,
+                                                      0,
+                                                      4
+                                                  ],
+                                                  [
+                                                      0,
+                                                      0,
+                                                      3
+                                                  ],
+                                                  [
+                                                      1,
+                                                      0,
+                                                      3
+                                                  ],
+                                                  [
+                                                      1,
+                                                      0,
+                                                      2
+                                                  ],
+                                                  [
+                                                      2,
+                                                      0,
+                                                      2
+                                                  ]
+                                              ],
+                                     "reversed":  false,
+                                     "reversible":  true
+                                 }
+                             ],
+                  "color_changers":  [
+
+                                     ],
+                  "dimensions":  [
+                                     5,
+                                     5,
+                                     5
+                                 ],
+                  "exits":  [
+
+                            ],
+                  "mirrors":  [
+
+                              ],
+                  "obstacles":  [
+
+                                ],
+                  "prisms":  [
+
+                             ],
+                  "rules":  {
+                                "hint":  3,
+                                "restricted":  false,
+                                "reverse":  3,
+                                "undo":  5
+                            },
+                  "surface_arrows":  [
+
+                                     ],
+                  "surface_pieces":  [
+
+                                     ],
+                  "surface_tracks":  [
+
+                                     ],
+                  "visual":  {
+                                 "color_cycle":  0.0,
+                                 "color_swap":  0.0
+                             }
+              },
+    "mistake_target":  0,
+    "number":  1,
+    "optimal":  true,
+    "reference":  [
+                      {
+                          "face":  4,
+                          "from":  [
+                                       0,
+                                       0
+                                   ],
+                          "id":  3,
+                          "kind":  0,
+                          "to":  [
+                                     0,
+                                     0
+                                 ]
+                      },
+                      {
+                          "face":  4,
+                          "from":  [
+                                       0,
+                                       0
+                                   ],
+                          "id":  2,
+                          "kind":  0,
+                          "to":  [
+                                     0,
+                                     0
+                                 ]
+                      },
+                      {
+                          "face":  4,
+                          "from":  [
+                                       0,
+                                       0
+                                   ],
+                          "id":  1,
+                          "kind":  0,
+                          "to":  [
+                                     0,
+                                     0
+                                 ]
+                      }
+                  ],
+    "reverse_target":  0,
+    "seed":  2011,
+    "version":  1
 }

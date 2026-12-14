@@ -125,3 +125,5 @@ Windows主窗口采用原生像素，避免raylib 5.5在高DPI窗口调整后的
 
 
 窗口适配新增display_scale.h：逻辑坐标基准1280×800，按窗口短轴适配比例统一缩放；所有UI输入经display::mouse/mouse_delta映射，scissor转换到物理像素。Canvas用物理分辨率FBO绘制，SceneViewport结束自己的离屏渲染后必须调用restore_target恢复UI目标与Camera2D缩放。不要在启用缩放的UI中混用raylib原始窗口/鼠标坐标；原始GetRenderWidth/Height仍用于实际帧缓冲导出。
+
+WorkspaceLayout以逻辑坐标集中管理Sandbox四种模式的分栏比例和最小宽度；SandboxWorkspace负责拖动捕获与缓动。ui::pointer_captured是该帧的鼠标独占标志，覆盖控件点击/焦点触发和Tooltip，ui::frame每帧清除。拖动期间pointer_owner=4，与场景(1)、面板(2)、图画布(3)隔离；比率只在当前工作台实例内保留，不写入存档。
