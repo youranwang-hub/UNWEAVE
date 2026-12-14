@@ -2,6 +2,8 @@
 #include "application/arrow_editor.h"
 #include "rendering/editor_coordinates.h"
 #include "rendering/workspace_layout.h"
+#include "rendering/scene_click.h"
+#include "rendering/lab_presentation.h"
 #include "rendering/scene_viewport.h"
 #include "rendering/graph_layout.h"
 #include "raymath.h"
@@ -11,10 +13,37 @@
 using namespace unweave;using namespace unweave::view;
 int main(){try{
  auto check=[](bool ok,const char*s){if(!ok)throw std::runtime_error(s);};
+ auto large=prototype_level();large.dimensions={20,3,3};large.arrows.clear();
+ for(int i=0;i<17;++i){ArrowDefinition a;a.id=i+1;a.path={{i,0,0},{i,1,0}};large.arrows.push_back(a);}
+ GameState large_state(large);check(!lab_search_supported(large_state),"Oversized search not disabled");
+ large_state.remove_arrow(1);check(!lab_search_supported(large_state),"Search limit incorrectly based only on remaining arrows");
+ LabAnalysis limited;limited.solve=StateSearchSolver::solve(large_state);
+ check(limited.solve.status==SolveStatus::TIMEOUT&&limited.solve.visited_nodes==0,"Search limit fixture must match real solver");
+ check(lab_result_summary(limited,large_state)==lab_search_limit(large_state),"Search limit explanation missing");
+ auto topology=TopologicalSolver::solve(large_state);check(topology.status==TopologicalStatus::Solved,"Large topology alternative must remain usable");
+ SceneClick right_click;
+ auto press=[&](bool eligible=true){return right_click.update(true,true,false,eligible,{100,100},1);};
+ auto release=[&](Vector2 position=Vector2{100,100},int hit=1){return right_click.update(false,false,true,true,position,hit);};
+ check(!press()&&release()==1,"Right click must dispatch once on release");check(!release(),"Released gesture dispatched twice");
+ press();right_click.update(false,true,false,true,{106,100},1);check(!release(),"Drag returning to origin reversed arrow");
+ press(false);check(!release(),"Press outside scene reversed arrow");
+ press();check(!release({100,100},2),"Release on another arrow reversed it");
+ press();right_click.update(false,true,false,false,{100,100},1);check(!release(),"Interrupted gesture resumed");
+ press();right_click.update(false,true,false,true,{100,100},1,true);check(!release(),"Combined mouse gesture reversed arrow");
+ auto reversal_level=prototype_level();reversal_level.arrows.front().reversible=true;reversal_level.rules.reverse_budget=3;
+ GameController reversal_game(reversal_level);press();auto id=release();check(id==1&&reversal_game.reverse(id)&&reversal_game.state().reverse_remaining()==2&&reversal_game.state().arrow(id).reversed,"Right click did not use real reverse transaction");
  check(EditorCoordinates::display({2,3,4})==Point3D{2,4,3},"Editor Z-up display");check(EditorCoordinates::engine({2,4,3})==Point3D{2,3,4},"Editor coordinate input mapping");check(EditorCoordinates::engine(EditorCoordinates::display({1,6,3}))==Point3D{1,6,3},"Editor coordinates round trip");
  WorkspaceLayout panes;for(float width:{1280.0f,1600.0f,1920.0f})for(int mode=0;mode<4;++mode){panes.drag(width,mode,-100);check(panes.boundary(width,mode)>=460,"Divider scene lower bound");panes.drag(width,mode,10000);check(width-panes.boundary(width,mode)>=WorkspaceLayout::minimum_panel(mode)-.01f,"Divider panel lower bound");}
  panes.drag(1280,0,700);panes.drag(1280,1,800);check(std::abs(panes.boundary(1280,0)-700)<.01f&&std::abs(panes.boundary(1280,1)-800)<.01f,"Per-mode divider retention");check(std::abs(panes.boundary(1600,0)-875)<.01f,"Divider relative window scaling");
  ArrowEditor editor;check(editor.click({0,0,0})&&!editor.click({2,2,2}),"Editor adjacency");check(editor.click({1,0,0})&&editor.finish(),"Editor path commit");check(!editor.click({0,0,0}),"Editor occupancy");check(Solver::solve(GameState(editor.level())).status==SolveStatus::SOLVED,"Editor real solve");check(editor.erase({1,0,0})&&editor.level().arrows.empty(),"Editor erase");
+ std::vector<int> dense_ids;
+ for(int id=1;id<=27;++id)dense_ids.push_back(id);
+ DependencyGraph dense(dense_ids);
+ for(int i=1;i<=6;++i)dense.add_edge(i,21+i);
+ auto slots=graph_slots(layout_graph(dense),dense,4);
+ check(*std::max_element(slots.counts.begin(),slots.counts.end())<=4&&slots.counts.size()>=7,"Tall layer was not split");
+ for(int i=0;i<27;++i)for(int j=0;j<i;++j)
+    check(slots.lane[i]!=slots.lane[j]||slots.row[i]!=slots.row[j],"Overlapping slot");
  DependencyGraph chain({3,7,11,19});chain.add_edge(3,7);chain.add_edge(7,11);chain.add_edge(3,19);auto layout=layout_graph(chain);
  check(layout.nodes[0].layer<layout.nodes[1].layer&&layout.nodes[1].layer<layout.nodes[2].layer,"Graph prerequisite layering");
  DependencyGraph cycle({1,2,3});cycle.add_edge(1,2);cycle.add_edge(2,1);cycle.add_edge(2,3);auto cyclic=layout_graph(cycle);

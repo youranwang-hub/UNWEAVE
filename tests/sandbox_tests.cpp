@@ -41,26 +41,67 @@ int main(int argc,char** argv){try{
   std::cout<<"bounded failure and cancellation passed"<<std::endl;
   return 0;
  }
- auto levels=load_campaign(std::filesystem::u8path(UNWEAVE_DATA_DIR)/"levels");SandboxSession session(levels.at(10));session.start();
+ auto levels=load_campaign(std::filesystem::u8path(UNWEAVE_DATA_DIR)/"levels");SandboxSession session(levels.at(4));session.start();
+ // Switch before the first poll. A completed future must not lock out the next analysis.
+ SandboxSession background(levels.front());background.start();
+ check(background.enter_analysis()&&background.lab().analyze_topology(),"Background topology");
+ background.enter_challenge();
+ auto first=levels.front().reference.front();
+ check(first.kind==ActionKind::Extract&&background.challenge().request_extract(first.arrow_id),"First extraction");
+ background.update(10);wait(background);
+ check(background.enter_analysis()&&!background.lab().analysis(),"Stale result blocked or replaced new analysis");
+ check(background.challenge().actions().size()==1&&background.challenge().elapsed()==10,"Double update on return");
+ background.toggle_pause();background.update(1);
+ check(background.challenge().paused()&&background.challenge().elapsed()==10,"Lab pause advanced clock");
+ background.toggle_pause();
+ SandboxSession rapid(levels.front());rapid.start();
+ check(rapid.enter_analysis()&&rapid.lab().analyze_topology(),"Rapid topology");wait(rapid);
+ auto count=rapid.lab().analysis()->trace.events.size();
+ check(count>2,"Insufficient topology steps");
+ for(std::size_t i=0;i<count;++i){
+     rapid.lab().pause();
+     check(rapid.lab().step_event(),"Next event frozen by private animation");
+     rapid.update(.01f);
+ }
+ check(rapid.challenge().actions().empty()&&rapid.lab().cursor()==count,"Event changed challenge");
+ check(rapid.lab().step_solution(),"Playback unavailable");
+ rapid.update(rapid.challenge().animation().duration()*.55f,2);
+ check(!rapid.challenge().busy()&&rapid.challenge().can_undo(),"Lab speed or undo availability");
  auto& challenge=session.challenge();
- // Exercise multiple real operations, including reversed orientation and removed occupancy.
- for(int i=0;i<3&&!challenge.complete();++i){auto solve=Solver::solve(challenge.state());check(solve.status==SolveStatus::SOLVED&&!solve.actions.empty(),"Fixture not solvable");auto a=solve.actions.front();check(a.kind==ActionKind::Reverse?challenge.reverse(a.arrow_id):challenge.request_extract(a.arrow_id),"Fixture action rejected");session.update(100);}
- check(session.enter_analysis(),"Topology source handoff failed");check(session.lab().analyze_topology(),"Topology analysis did not start");wait(session);check(session.lab().analysis()->topology_only&&session.lab().analysis()->solve.used_topology,"Topology selector dispatched a different algorithm");session.enter_challenge();
- const auto before=challenge.snapshot();const auto grid=challenge.state().grid().cells();const auto budget=challenge.state().reverse_remaining();
- check(session.enter_analysis()&&session.analysis_current(),"Snapshot source not current");check(session.lab().analyze(true),"Search did not start");wait(session);
- check(replay_solution(challenge.state(),session.lab().analysis()->solve.actions),"Snapshot solution invalid");
- while(session.lab().step_solution())session.update(100);
- check(session.lab().game().complete(),"Snapshot replay incomplete");identical(before,challenge.snapshot());check(grid==challenge.state().grid().cells()&&budget==challenge.state().reverse_remaining(),"Analysis modified occupancy/resources");
- session.enter_challenge();session.toggle_pause();check(session.challenge().paused(),"Pause not set");check(session.enter_analysis(),"Paused analysis handoff failed");session.enter_challenge();check(session.challenge().paused(),"Analysis lost player pause");session.toggle_pause();check(!session.challenge().paused(),"Pause not restored");check(session.enter_analysis(),"Resume analysis failed");
- const auto cursor=session.lab().action_cursor();session.enter_challenge();check(session.enter_analysis(),"Second tab switch failed");check(session.lab().action_cursor()==cursor,"Unchanged source lost replay cursor");session.enter_challenge();
- check(challenge.undo(),"Challenge history lost on tab switch");check(!session.analysis_current(),"Undo did not invalidate source");check(session.enter_analysis()&&session.analysis_current(),"New source not captured");check(!session.lab().analysis(),"Old analysis retained after source change");session.enter_challenge();
+ auto extract=[&](GameController& game){auto solve=Solver::solve(game.state());check(solve.status==SolveStatus::SOLVED&&!solve.actions.empty(),"No fixture solution");auto a=solve.actions.front();check(a.kind==ActionKind::Extract&&game.request_extract(a.arrow_id),"Expected real extraction");session.update(100);};
+ extract(challenge);extract(challenge);check(challenge.snapshot().actions.size()==2,"Challenge did not reach step two");
+ check(session.enter_analysis()&&&session.lab().game()==&challenge,"Lab is not bound to shared controller");
+ const auto two=challenge.snapshot();check(session.lab().analyze_topology(),"Topology analysis did not start");wait(session);identical(two,challenge.snapshot());
+ // Algorithm events are observations, not committed search-branch states.
+ while(session.lab().step_event())session.update(100);
+ check(challenge.snapshot().actions.size()==2,"Observing algorithm events committed gameplay");
+ extract(session.lab().game());extract(session.lab().game());extract(session.lab().game());
+ check(challenge.snapshot().actions.size()==5,"Lab actions did not advance shared progress to five");
+ const auto five=challenge.snapshot();const auto grid=challenge.state().grid().cells();session.enter_challenge();identical(five,challenge.snapshot());check(grid==challenge.state().grid().cells(),"Tab return changed occupancy");
+ check(challenge.undo()&&challenge.snapshot().actions.size()==4&&challenge.undos_used()==1,"Undo did not cross lab/challenge boundary");
+ check(session.enter_analysis(),"Reenter analysis failed");check(session.lab().game().snapshot().actions.size()==4,"Lab did not reflect challenge undo");
+ check(session.lab().analyze_topology(),"Recompute failed");wait(session);
+ const auto four=challenge.snapshot();check(session.lab().step_solution(),"Live solution playback did not start");session.update(100);
+ check(challenge.snapshot().actions.size()==five.actions.size(),"Solution playback did not commit one action");
+ auto committed_cursor=session.lab().action_cursor();session.lab().step_event();session.update(0);check(session.lab().action_cursor()==committed_cursor,"Observing events lost committed playback cursor");
+ if(session.lab().analysis()&&!session.lab().analysis()->trace.events.empty()){check(session.lab().seek(1,false),"Event seek rejected");wait(session);while(session.lab().seeking())session.update(0);check(session.lab().action_cursor()==committed_cursor,"Event seeking rewound shared operation cursor");}
+ const auto committed=challenge.snapshot();session.lab().reset();identical(committed,challenge.snapshot());
+ check(!session.lab().analysis(),"Reset did not clear analysis result");session.enter_challenge();
+ session.toggle_pause();check(challenge.paused(),"Pause not set");check(session.enter_analysis(),"Paused analysis entry failed");session.enter_challenge();check(challenge.paused(),"Player pause lost across tabs");session.toggle_pause();
+ // The live controller carries resources and full undo history, not only geometry.
+ SandboxSession reversals(levels.at(14));reversals.start();check(reversals.enter_analysis(),"Reverse lab entry failed");
+ int reversible=0;for(const auto& a:reversals.challenge().state().level().arrows)if(a.reversible){reversible=a.id;break;}
+ auto budget=reversals.challenge().state().reverse_remaining();check(reversible&&reversals.lab().game().reverse(reversible),"Live reversal failed");reversals.update(0);reversals.enter_challenge();
+ check(reversals.challenge().state().reverse_remaining()==budget-1&&reversals.challenge().undo()&&reversals.challenge().state().reverse_remaining()==budget,"Shared reversal resources/undo lost");
+ SandboxSession automatic(levels.at(4));automatic.start();check(automatic.enter_analysis()&&automatic.lab().analyze_topology(),"Automatic shared solve entry failed");wait(automatic);automatic.lab().play_solution();
+ for(int tick=0;tick<500&&(automatic.lab().playing()||automatic.challenge().busy());++tick)automatic.update(1);
+ check(automatic.challenge().complete(),"Automatic shared playback stopped before completion");automatic.enter_challenge();check(automatic.challenge().complete()&&!automatic.challenge().snapshot().actions.empty(),"Completed playback lost on tab return");
  const auto stable=challenge.snapshot();GenerationConfig invalid;invalid.dimensions={0,0,0};CompositeConfig special;special.reverse_count=special.lock_count=special.symbiosis_pairs=0;special.restricted_exits=false;
  check(session.generate(invalid,special,1),"Invalid generation task did not start");wait(session);identical(stable,challenge.snapshot());
  GenerationConfig small;small.dimensions={3,3,3};small.min_length=2;small.max_length=4;small.target_fill=.2;
  check(session.generate(small,special,2),"Generation task did not start");session.cancel_generation();wait(session);identical(stable,challenge.snapshot());
- // A completed worker for an obsolete epoch must not replace a newer session.
  check(session.generate(small,special,3),"Stale task did not start");session.replace(levels.at(0));auto epoch=session.epoch();wait(session);check(session.epoch()==epoch&&session.record().number==levels[0].number,"Stale worker replaced space");
- SavedSession saved{levels[10],stable,false};session.restore(saved);identical(stable,session.challenge().snapshot());
- session.restart();check(session.challenge().snapshot().actions.empty()&&session.challenge().state().consistent()&&!session.analysis_current(),"Restart did not reset challenge/invalidate analysis");
- std::cout<<"sandbox snapshot isolation, tab retention, undo invalidation, failure/cancel/stale worker and restore passed\n";return 0;
+ SavedSession saved{levels[4],stable,false};session.restore(saved);identical(stable,session.challenge().snapshot());
+ session.restart();check(session.challenge().snapshot().actions.empty()&&session.challenge().state().consistent()&&!session.analysis_current(),"Restart failed");
+ std::cout<<"sandbox shared session: challenge 2 + lab 3 = 5; shared playback, resources, undo, observations and restore passed\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

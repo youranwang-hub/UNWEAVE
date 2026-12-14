@@ -34,10 +34,25 @@ if not exist "%GAME_DIR%\data\audio\gymnopedie-no-1.mp3" (
     pause
     exit /b 1
 )
-start "" /D "%GAME_DIR%" "%GAME_DIR%\unweave_game.exe"
-if errorlevel 1 (
-    echo Failed to start UNWEAVE.
-    pause
-    exit /b 1
-)
-exit /b 0
+cd /d "%GAME_DIR%" || exit /b 1
+title UNWEAVE
+echo Starting UNWEAVE... Please keep this window open while playing.
+set "LOG=unweave-startup.log"
+if exist "%LOG%" for %%L in ("%LOG%") do if %%~zL GTR 1048576 move /y "%LOG%" "%LOG%.old.log" >nul
+>>"%LOG%" echo [%date% %time%] Starting UNWEAVE
+if errorlevel 1 goto no_log
+".\unweave_game.exe" >>"%LOG%" 2>&1
+set "RESULT=%errorlevel%"
+>>"%LOG%" echo [%date% %time%] Exit code: %RESULT%
+if "%RESULT%"=="0" exit /b 0
+echo UNWEAVE exited with code %RESULT%.
+echo See "%GAME_DIR%\%LOG%" for details.
+pause
+exit /b %RESULT%
+
+:no_log
+echo Cannot write the startup log. Starting with console output.
+".\unweave_game.exe"
+set "RESULT=%errorlevel%"
+if not "%RESULT%"=="0" pause
+exit /b %RESULT%

@@ -1,4 +1,5 @@
 #pragma once
+#include "rendering/scene_click.h"
 #include "application/sandbox_session.h"
 #include "rendering/scene_viewport.h"
 #include "rendering/ui_components.h"
@@ -27,6 +28,7 @@ class SandboxWorkspace {
     bool editing_=false,editor_apply_=false;
     Vector2 editor_press_{},challenge_press_{};
     int challenge_press_arrow_=0;
+    SceneClick reverse_click_;
     int edit_x_=0,edit_y_=0,edit_z_=0,edit_size_=5;
     std::string editor_notice_;
     void edit_panel(float x,float& y,float w);
@@ -43,6 +45,13 @@ class SandboxWorkspace {
     CompositeConfig special_;
     std::string seed_="105",message_;
     bool reset_confirmation_=false;bool solution_playback_=false;bool configuration_=true,advanced_=false,locked_dimensions_=true,xray_=false,confirm_=false,seed_focus_=false,details_=false;
+    std::size_t pick_index_=0;
+    std::vector<int> pick_hits_;
+    float notice_time_=0;
+    void notify(std::string text){message_=std::move(text);notice_time_=4;}
+    std::optional<DifficultyMetrics> metrics_;
+    std::string metrics_key_;
+    bool graph_wheel_=false;
     int pointer_owner_=0,graph_hover_=0;
     std::optional<DependencyEdge> selected_edge_;
     GraphLayout layout_;std::set<int> ready_nodes_;
@@ -78,9 +87,9 @@ public:
         if(frame==10){editor_.clear();editor_point({0,0,0});editor_point({1,0,0});editor_point({1,0,0});verify_editor();}
         return edited_record_.has_value()&&replay_solution(GameState(edited_record_->level),edited_record_->reference)&&session_.challenge().snapshot().actions.empty();
     }
-    void open(){configuration_=true;session_.resume();appearance_=0;}
+    void open(){configuration_=!session_.started();session_.resume();appearance_=0;seed_focus_=false;message_.clear();}
     void restore(const SavedSession& saved){session_.restore(saved);seen_epoch_=0;configuration_=false;sync_parameters();}
-    void configure(bool value){configuration_=value;scroll_=0;}
+    void configure(bool value){configuration_=value;scroll_=0;if(!value)session_.resume();}
     bool analyze(){configuration_=false;scroll_=0;return session_.enter_analysis();}
     void algorithm_mode(int tab);
     void play(){session_.start();configuration_=false;scroll_=0;}

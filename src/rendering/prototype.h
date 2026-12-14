@@ -68,10 +68,13 @@ public:
 
 struct SceneEffects;
 class SceneRenderer {
+    inline static Shader sculpture{};
+    inline static int eye_loc=-1,key_loc=-1,lighting_loc=-1,soft_loc=-1;
     mutable std::shared_ptr<SceneEffects> effects_;
 
 public:
 
+    static void release_shader();
     void draw(const GameController& game,const Camera3D& camera,int hover,bool xray,bool dark=false,bool labels=true) const;
 
 };

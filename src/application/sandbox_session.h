@@ -8,7 +8,7 @@
 #include <memory>
 
 namespace unweave {
-// Owns a real space and its challenge. Analysis is a disposable, versioned copy.
+// Owns one playable space. The laboratory binds to the same controller; algorithm traces remain observations.
 // No rendering types are permitted in this class.
 enum class SpaceStatus { Example, Generating, Verified, Failed, Cancelled };
 class SandboxSession {
@@ -20,7 +20,7 @@ class SandboxSession {
     std::shared_ptr<std::atomic_bool> generation_cancel_;
     std::uint32_t requested_seed_=0;
     std::size_t epoch_=1, analysis_epoch_=0, analysis_revision_=0;
-    bool analyzing_=false, started_=false, user_paused_=false;
+    bool analyzing_=false, lab_paused_=false, started_=false, user_paused_=false;
     std::string message_="示例空间 · 可调整参数并生成";
 public:
     explicit SandboxSession(LevelRecord record):record_(std::move(record)),challenge_(record_.level),lab_(record_.level){challenge_.pause(true);}
@@ -41,19 +41,23 @@ public:
         if(challenge_.busy()||hinting()||generating())return false;
         if(!analysis_current()){
             if(lab_.busy())return false;
-            lab_.load(challenge_.state());analysis_epoch_=epoch_;analysis_revision_=challenge_.revision();
+            lab_.bind(challenge_);analysis_epoch_=epoch_;analysis_revision_=challenge_.revision();
         }
-        challenge_.pause(true);analyzing_=true;return true;
+        started_=true;lab_paused_=false;challenge_.pause(false);analyzing_=true;return true;
     }
     void enter_challenge(){lab_.pause();analyzing_=false;challenge_.pause(!started_||user_paused_);}
     void start(){started_=true;user_paused_=false;enter_challenge();}
-    void toggle_pause(){user_paused_=!user_paused_;if(!analyzing_)challenge_.pause(!started_||user_paused_);}
+    void toggle_pause(){
+        bool& paused=analyzing_?lab_paused_:user_paused_;
+        paused=!paused;
+        resume();
+    }
     void restart(){if(challenge_.busy()||generating()||hinting())return;challenge_.reset();started_=true;analyzing_=user_paused_=false;lab_.pause();}
     void suspend(){challenge_.pause(true);lab_.pause();}
-    void resume(){if(!analyzing_)challenge_.pause(!started_||user_paused_);}
+    void resume(){challenge_.pause(!started_||(analyzing_?lab_paused_:user_paused_));}
     void replace(LevelRecord record){
         if(generation_cancel_)generation_cancel_->store(true);
-        generation_.cancel();hint_.cancel();record_=std::move(record);challenge_=GameController(record_.level);
+        generation_.cancel();hint_.cancel();record_=std::move(record);challenge_=GameController(record_.level);lab_.unbind();
         challenge_.targets(record_.reverse_target,record_.mistake_target);challenge_.pause(true);
         ++epoch_;started_=analyzing_=user_paused_=false;analysis_epoch_=0;
     }
@@ -90,7 +94,11 @@ public:
             }
         }
         if(auto result=hint_.poll()){if(result->solve)challenge_.accept_hint(std::move(*result->solve),result->revision);else message_="提示计算失败";}
-        if(analyzing_)lab_.update(dt);else challenge_.update(dt,speed);
+        if(analyzing_)lab_.update(dt,speed);
+        else {
+            challenge_.update(dt,speed);
+            lab_.poll_analysis(); // Drain completed tasks even after leaving the laboratory.
+        }
     }
 };
 }
