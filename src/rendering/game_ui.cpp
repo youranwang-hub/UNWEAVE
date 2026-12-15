@@ -1,4 +1,5 @@
 #include "rendering/prototype.h"
+#include "rendering/challenge_ui.h"
 
 #include "application/storage.h"
 
@@ -87,7 +88,9 @@ struct Parameters {
 bool button(Rectangle r,const std::string& text,bool enabled=true,ui::Button style=ui::Button::Secondary){return ui::button(r,text,style,enabled);}
 
 void volume_slider(Rectangle r,const char* label,float& value){
-    DrawText(label,int(r.x),int(r.y),20,theme.ink);DrawText((std::to_string(int(value*100))+"%").c_str(),int(r.x+r.width)-48,int(r.y),18,theme.muted);
+    const auto percent=std::to_string(int(value*100))+"%";
+    ui::text(label,r.x,r.y,18);
+    ui::text(percent,r.x+r.width-ui_measure(percent,18).x,r.y,18,theme.accent);
     ui::slider({r.x,r.y+24,r.width,30},value,0,1,std::string("volume:")+label);
 }
 void star(Vector2 center,float radius,Color color){for(int i=0;i<10;++i){float a=-PI/2+i*PI/5,b=a+PI/5;float r=i%2?radius*0.43f:radius,r1=i%2?radius:radius*0.43f;DrawTriangle(center,{center.x+std::cos(b)*r1,center.y+std::sin(b)*r1},{center.x+std::cos(a)*r,center.y+std::sin(a)*r},color);}}
@@ -150,7 +153,7 @@ int run_game(int argc,char** argv){
 
     SetWindowMinSize(1100,760);SetExitKey(KEY_NULL);SetTargetFPS(smoke?0:60);
 
-    Screen screen=Screen::Main;int chapter=0,hover=0,focus=-1;bool xray=settings.xray,campaign_mode=false,awarded=false;
+    Screen screen=Screen::Main;int chapter=0,hover=0,inspected=0,focus=-1;bool xray=settings.xray,campaign_mode=false,awarded=false;
 
     std::vector<LevelRecord> showcases;for(int i=1;i<=3;++i){try{showcases.push_back(SaveStore::read_level(executable/"data"/"showcases"/(std::to_string(i)+".json")));}catch(...) {}}
 
@@ -166,7 +169,7 @@ int run_game(int argc,char** argv){
 
     std::string hint_message;
     SceneClick reverse_click;
-    auto begin=[&](LevelRecord record,bool mainline){job.cancel();current=std::move(record);campaign_mode=mainline;game=GameController(current.level);game.targets(current.reverse_target,current.mistake_target);camera=CameraController(current.level.dimensions);reverse_click.cancel();hint_message.clear();awarded=false;notice.clear();shown_progress=0;complete_age=0;screen=Screen::Playing;};
+    auto begin=[&](LevelRecord record,bool mainline){job.cancel();hover=inspected=0;current=std::move(record);campaign_mode=mainline;game=GameController(current.level);game.targets(current.reverse_target,current.mistake_target);camera=CameraController(current.level.dimensions);reverse_click.cancel();hint_message.clear();awarded=false;notice.clear();shown_progress=0;complete_age=0;screen=Screen::Playing;};
 
     auto save=[&](){try{store.save_session(current,game,campaign_mode);saved=store.load_session(warning);}catch(const std::exception& e){notice=e.what();}};
 
@@ -220,11 +223,11 @@ int run_game(int argc,char** argv){
         if(escape){if(screen==Screen::Playing){game.pause(true);screen=Screen::Paused;save();}else if(screen==Screen::Paused){game.pause(false);screen=Screen::Playing;}else back();}
 
         if(screen!=Screen::Playing)reverse_click.cancel();
-        constexpr float margin=20, gap=16, rail=265, inset=6;
-        const Rectangle scene_card{margin,136,display::width()-2*margin-gap-rail,display::height()-136.f-gap-60.f-margin};
-        const Rectangle playing_area{scene_card.x+inset,scene_card.y+inset,scene_card.width-2*inset,scene_card.height-2*inset};
-        const Rectangle sidebar{scene_card.x+scene_card.width+gap,scene_card.y,rail,campaign_mode?scene_card.height:display::height()-scene_card.y-margin};
-        const Rectangle dock{scene_card.x,scene_card.y+scene_card.height+gap,scene_card.width,60};
+        const float split=display::width()*.65f;
+        const Rectangle scene_card{14,90,split-24,display::height()-104.f};
+        const Rectangle playing_area{19,176,scene_card.width-10,display::height()-274.f};
+        const Rectangle sidebar{split+10,90,display::width()-split-24,scene_card.height};
+        const Rectangle dock{split-248,display::height()-80.f,212,56};
         if(screen==Screen::Playing){
 
             const auto scene_mouse=display::mouse();const bool scene_input=CheckCollisionPointRec(scene_mouse,playing_area);
@@ -233,7 +236,7 @@ int run_game(int argc,char** argv){
 
             const auto hits=MousePicker::hits(SceneViewport::ray(mouse,camera.camera(),playing_area),game.state());hover=hits.empty()||!scene_input?0:hits[xray?cycle%hits.size():0];
 
-            if(mouse.y>140&&mouse.y<display::height()-130&&hover&&!job.running()&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)){
+            if(scene_input&&hover&&!job.running()&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)){
 
                 audio.play(Cue::Select);if(game.request_extract(hover))save();
 
@@ -307,7 +310,8 @@ int run_game(int argc,char** argv){
             if(frame==210){settings.dark=true;SetWindowSize(1920,1080);}
             if(frame==260){screen=Screen::Chapters;settings.dark=false;SetWindowSize(1280,800);}
             if(frame==290){screen=Screen::Levels;settings.dark=true;chapter=0;}
-            if(frame==320){screen=Screen::Paused;game.pause(true);settings.dark=false;SetWindowSize(1600,900);}
+            if(frame==316){screen=Screen::Settings;settings.dark=false;}
+            if(frame==350){screen=Screen::Paused;game.pause(true);settings.dark=false;SetWindowSize(1600,900);}
             hover=5;
         }
         if(presentation_smoke){
@@ -362,8 +366,10 @@ int run_game(int argc,char** argv){
         const int width=display::width(),height=display::height();
 
         if(screen==Screen::Playing||screen==Screen::Paused||screen==Screen::Complete){
-            ui::box(scene_card,theme.panel,18);
-            game_view.draw(renderer,game,camera.camera(),playing_area,hover,xray,settings.dark);
+            ui::glass_surface(scene_card,theme.panel,22,false);
+            if(hover)inspected=hover;
+            if(inspected&&game.state().arrow(inspected).removed)inspected=0;
+            game_view.draw(renderer,game,camera.camera(),playing_area,inspected,xray,settings.dark);
         }
 
         auto sculpture=[&](Rectangle r){
@@ -371,7 +377,7 @@ int run_game(int argc,char** argv){
             preview_camera.orbit({dt*(ui::over(r)?13:7),0});
             menu_view.draw(renderer,preview,preview_camera.camera(),{r.x+12,r.y+12,r.width-24,r.height-24},0,false,settings.dark,true);
         };
-        if(screen!=Screen::Sandbox&&screen!=Screen::Main){DrawRectangle(0,0,width,135,background);DrawText("UNWEAVE",30,22,30,ink);DrawText("解构空间",235,32,17,ink);}
+        if(screen!=Screen::Sandbox&&screen!=Screen::Main&&screen!=Screen::Playing){DrawRectangle(0,0,width,screen==Screen::Paused||screen==Screen::Complete?86:135,background);DrawText("UNWEAVE",30,22,30,ink);DrawText("解构空间",235,32,17,ink);}
 
         auto control=[&](float x,float y,float w,const std::string& label,bool enabled=true,ui::Button style=ui::Button::Secondary){return button({x,y,w,style==ui::Button::Primary?48.0f:44.0f},label,enabled,style);};
 
@@ -471,6 +477,7 @@ int run_game(int argc,char** argv){
             float x=52+cw,y=218+2*ch;
             if(!levels&&saved&&saved->campaign){
                 if(ui::action_button({x,y,cw,ch},ui::Icon::Play,"继续主线挑战")){
+                    hover=inspected=0;shown_progress=0;hint_message.clear();
                     current=saved->record;campaign_mode=true;game=GameController::restore(saved->snapshot);
                     game.pause(false);camera=CameraController(current.level.dimensions);awarded=game.complete();screen=Screen::Playing;
                 }
@@ -532,89 +539,109 @@ int run_game(int argc,char** argv){
             if(control(80,270,260,"取消 / 返回")){job.cancel();screen=Screen::Infinite;notice="已取消，后台结果将被丢弃。";}
 
         }else if(screen==Screen::Settings){
-            ui::box({60,150,470,float(height-220)},theme.panel,24);ui::box({560,150,float(width-590),float(height-220)},theme.panel,24);
-            DrawText("外观与交互",80,178,24,ink);DrawText("声音",590,178,24,ink);
-            volume_slider({590,230,float(width-660),50},"背景音乐",settings.music_volume);
-            volume_slider({590,330,float(width-660),50},"操作音效",settings.sound_volume);
-            if(control(590,430,220,"试听音效"))audio.play(Cue::Unlock);
-            DrawText(!audio.ready()?"音频设备不可用，当前静音":audio.piano_loaded()?"钢琴背景音乐 · 柔和提示音":"背景音乐加载失败；提示音仍可使用",590,485,18,theme.muted);
-            DrawText("Gymnopedie No. 1 · Kevin MacLeod",590,515,16,theme.muted);
-            DrawText("incompetech.com · CC BY 4.0",590,540,16,theme.muted);
-            if(control(590,575,290,"音乐来源与授权"))OpenURL("https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100787");
-            DrawText("两个音量独立保存；拖动滑块可实时试听。",590,630,16,theme.muted);
+            ui::GlassScope glass;
+            const float left=(width-1160)*.5f,top=(height-580)*.5f+30;
+            const float x=left+28,rx=left+522,sw=610;
+            ui::glass_surface({left,top,470,580},theme.panel,22);
+            ui::glass_surface({rx-28,top,666,580},theme.panel,22);
+            ui::text("外观与交互",x,top+28,24);
+            ui::text("声音",rx,top+28,24);
+            ui::text("深色主题",x,top+98,18);ui::toggle({x+366,top+98,48,28},settings.dark);
+            ui::text("默认空间透视",x,top+158,18);
+            if(ui::toggle({x+366,top+158,48,28},settings.xray))xray=settings.xray;
+            const auto speed=std::to_string(settings.animation_speed).substr(0,3)+"×";
+            ui::text("动画速度",x,top+230,18);
+            ui::text(speed,x+414-ui_measure(speed,18).x,top+230,18,theme.accent);
+            ui::slider({x,top+266,414,30},settings.animation_speed,.5f,2.0f,"settings-animation-speed");
+            ui::text("窗口尺寸",x,top+344,18);
+            ui::box({x,top+384,414,52},theme.background,14);
+            if(ui::segment({x+4,top+388,201,44},"1280 × 800",settings.width==1280)){settings.width=1280;settings.height=800;SetWindowSize(settings.width,settings.height);}
+            if(ui::segment({x+209,top+388,201,44},"1600 × 900",settings.width==1600)){settings.width=1600;settings.height=900;SetWindowSize(settings.width,settings.height);}
+            if(ui::button({x,top+502,414,50},"保存设置并返回",ui::Button::Primary)){try{store.save_settings(settings);screen=Screen::Main;}catch(const std::exception& e){notice=e.what();}}
 
-
-            ui::text("深色主题",80,238,18);ui::toggle({440,238,48,28},settings.dark);
-            ui::text("默认空间透视",80,294,18);if(ui::toggle({440,294,48,28},settings.xray))xray=settings.xray;
-            ui::text("动画速度",80,350,18);ui::text(std::to_string(settings.animation_speed).substr(0,3)+"×",400,350,18);
-            ui::slider({80,389,408,30},settings.animation_speed,.5f,2.0f,"settings-animation-speed");
-            ui::label("窗口尺寸",80,450);ui::box({76,482,416,50},theme.background,8);
-            if(ui::segment({80,486,194,42},"1280 × 800",settings.width==1280)){settings.width=1280;settings.height=800;SetWindowSize(settings.width,settings.height);}
-            if(ui::segment({286,486,202,42},"1600 × 900",settings.width==1600)){settings.width=1600;settings.height=900;SetWindowSize(settings.width,settings.height);}
-            if(ui::button({80,float(height-110),408,48},"保存设置并返回",ui::Button::Primary)){try{store.save_settings(settings);screen=Screen::Main;}catch(const std::exception& e){notice=e.what();}}
+            volume_slider({rx,top+98,sw,50},"背景音乐",settings.music_volume);
+            volume_slider({rx,top+203,sw,50},"操作音效",settings.sound_volume);
+            ui::label("两个音量独立保存；拖动滑块可实时试听。",rx,top+306);
+            if(ui::action_button({rx+sw-152,top+292,152,46},ui::Icon::Play,"试听音效"))audio.play(Cue::Unlock);
+            ui::glass_surface({rx,top+384,sw,168},ui::mix(theme.panel,theme.hover,.58f),17,false);
+            ui::text(!audio.ready()?"音频设备不可用，当前静音":audio.piano_loaded()?"钢琴背景音乐 · 柔和提示音":"背景音乐加载失败；提示音仍可使用",rx+22,top+404,16,theme.accent);
+            DrawLineEx({rx+22,top+445},{rx+sw-22,top+445},1,theme.border);
+            ui::text("Gymnopedie No. 1 · Kevin MacLeod",rx+22,top+464,17);
+            ui::label("incompetech.com · CC BY 4.0",rx+22,top+498);
+            if(ui::button({rx+sw-194,top+474,172,44},"音乐来源与授权"))
+                OpenURL("https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100787");
 
         }else if(screen==Screen::Playing){
 
-            DrawText((campaign_mode?std::string(chapters[current.chapter])+" · 关卡 "+std::to_string(current.number):"解构实验室 · 种子 "+std::to_string(current.seed)).c_str(),30,65,20,ink);
+            ui::GlassScope glass;
+            DrawRectangle(0,0,width,75,theme.panel);
+            DrawLineEx({0,75},{float(width),75},1,theme.border);
+            ui::text("UNWEAVE",30,18,20);
+            ui::text("解构空间",31,47,12,theme.muted);
+            if(ui::button({width-150.f,15,132,44},"暂停游戏")){game.pause(true);screen=Screen::Paused;save();}
+            const auto& state=game.state();
+            const auto d=state.level().dimensions;
+            const auto dims=std::to_string(d.x)+" × "+std::to_string(d.y)+" × "+std::to_string(d.z);
+            const float tag=ui_measure(dims,14).x+28;
+            ui::text(campaign_mode?std::string(chapters[current.chapter])+" · 关卡 "+std::to_string(current.number):"解构实验室",30,99,26);
+            ui::glass_surface({split-40-tag,102,tag,32},theme.hover,16,false);
+            ui::text(dims,split-26-tag,108,14,theme.accent);
+            ui::text("SPACE  "+std::to_string(current.seed),30,144,14,theme.accent);
 
-            if(ui::button({sidebar.x+sidebar.width-136,48,136,46},"暂停游戏",ui::Button::Secondary)){game.pause(true);screen=Screen::Paused;save();}
-            ui::GlassScope campaign_glass;
-            float px=sidebar.x,pw=sidebar.width;
-            ui::glass_surface(sidebar,ui::mix(theme.panel,theme.hover,.14f),18,false);
-            ui::text("操作资源",px+18,162,20);
-            const char* resource_labels[]={"反向","提示","撤销"};
-            int resource_values[]={game.state().reverse_remaining(),game.state().hint_remaining(),game.state().undo_remaining()};
-            for(int i=0;i<3;++i){
-                float cw=(pw-48)/3,rx=px+16+i*(cw+8);
-                ui::box({rx,200,cw,78},ui::tile_color(i),14);
-                auto name=std::string(resource_labels[i]),value=std::to_string(resource_values[i]);
-                ui::text(name,rx+(cw-ui_measure(name,14).x)/2,208,14,ink);
-                ui::text(value,rx+(cw-ui_measure(value,22).x)/2,235,22,resource_values[i]?ink:theme.muted);
-            }
-            ui::text("当前选中",px+18,300,16);
-            if(hover){
-                const auto& a=*std::find_if(game.state().level().arrows.begin(),game.state().level().arrows.end(),[&](const auto& a){return a.id==hover;});
-                ui::glass_surface({px+16,337,pw-32,156},ui::mix(theme.background,theme.panel,.6f),12,false);
-                DrawCircleV({px+33,360},5,VisualStyle::identity(hover));
-                ui::text("箭头 "+std::to_string(hover),px+48,345,18);
-                ui::text(a.reversible?"允许反向":"固定方向",px+30,380,18,theme.muted);
-                ui::text(a.symbiosis_group?"共生组 "+std::to_string(*a.symbiosis_group):"独立箭头",px+30,410,18,theme.muted);
-                std::string keys="钥匙：";for(int id:a.key_ids)keys+=std::to_string(id)+" ";
-                ui::wrapped(a.key_ids.empty()?"无钥匙约束":keys,px+30,440,pw-60,14,theme.muted);
-                auto motion=MovementEngine::simulate(game.state(),hover);
+            ui::glass_surface(dock,ui::mix(theme.panel,theme.hover,.52f),28);
+            auto tool=[&](int i){return Rectangle{dock.x+8+52*i,dock.y+8,40,40};};
+            if(ui::dock_icon(tool(0),ui::Icon::Camera,"恢复默认视角"))camera.reset();
+            if(ui::dock_icon(tool(1),ui::Icon::Xray,"空间透视",true,"campaign-xray",xray))xray=!xray;
+            if(ui::dock_icon(tool(2),ui::Icon::Copy,"复制关卡种子"))SetClipboardText(std::to_string(current.seed).c_str());
+            ui::dock_icon(tool(3),ui::Icon::Help,"左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放");
+
+            ui::glass_surface(sidebar,ui::mix(theme.panel,theme.hover,.18f),22,false);
+            const float x=sidebar.x+14,w=sidebar.width-28;
+            float y=104;
+            const auto removed=std::count_if(state.arrows().begin(),state.arrows().end(),[](auto a){return a.removed;});
+            const float target=float(removed)/std::max(std::size_t(1),state.arrows().size());
+            shown_progress+=(target-shown_progress)*(1-std::exp(-10*dt));
+            ui::progress_card(x,y,w,removed,state.arrows().size(),shown_progress);
+            ui::glass_surface({x,y,w,136},theme.panel,16,false);
+            const int id=game.hint_arrow()?game.hint_arrow():inspected;
+            if(id){
+                const auto& defs=state.level().arrows;
+                const auto& a=*std::find_if(defs.begin(),defs.end(),[&](const auto& arrow){return arrow.id==id;});
+                DrawCircleV({x+23,y+25},7,VisualStyle::identity(id));
+                ui::text("箭头 "+std::to_string(id),x+39,y+12,18);
+                const auto group=a.symbiosis_group?"共生组 "+std::to_string(*a.symbiosis_group):"独立箭头";
+                ui::label(std::string(a.reversible?"允许反向":"固定方向")+" · "+group,x+16,y+45);
+                std::string keys=a.key_ids.empty()?"无钥匙约束":"钥匙：";
+                for(int key:a.key_ids)keys+=std::to_string(key)+" ";
+                ui::label(ui::ellipsis(keys,w-32,14),x+16,y+72);
+                if(ui_measure(keys,14).x>w-32)ui::tooltip({x+16,y+72,w-32,21},"campaign-keys",keys);
+                auto motion=MovementEngine::simulate(state,id);
                 auto message=motion.success?std::string("可完整抽离"):motion.blocking_arrow?"被箭头 "+std::to_string(*motion.blocking_arrow)+" 阻挡":"当前运动约束阻挡";
-                ui::wrapped(message,px+18,510,pw-36,14,theme.accent);
+                ui::text(message,x+16,y+101,14,theme.accent);
             }else{
-                ui::glass_surface({px+16,337,pw-32,95},ui::mix(theme.background,theme.panel,.6f),12,false);
-                ui::draw_icon(ui::Icon::Help,{px+35,362},theme.accent,18);
-                ui::wrapped("悬停箭头查看属性",px+52,350,pw-84,14,theme.muted);
-                ui::wrapped("选择箭头以尝试抽离",px+30,385,pw-60,12,theme.muted);
+                ui::text("选择箭头",x+18,y+26,18);
+                ui::label("悬停箭头查看属性",x+18,y+63);
+                ui::label("左键抽离 · 右键单击反向",x+18,y+90);
             }
-            auto removed=std::count_if(game.state().arrows().begin(),game.state().arrows().end(),[](auto a){return a.removed;});float target=float(removed)/std::max(std::size_t(1),game.state().arrows().size());shown_progress+=(target-shown_progress)*(1-std::exp(-10*dt));
-            DrawText(("解构进度 "+std::to_string(removed)+" / "+std::to_string(game.state().arrows().size())).c_str(),30,100,16,theme.muted);ui::box({200,108,float(width-520),5},theme.hover,3);ui::box({200,108,std::max(1.0f,(width-520)*shown_progress),5},theme.accent,3);
-
-            float by=dock.y+8,center=dock.x+dock.width/2;
-            ui::glass_surface(dock,ui::mix(theme.panel,theme.hover,.10f),16);
-            if(ui::button({dock.x+8,by,140,44},"提示",ui::Button::Primary,!game.busy()&&!job.running()&&game.state().hint_remaining()>0)){auto state=game.state();auto rev=game.revision();job.start([state,rev]{JobResult r;r.solve=Solver::solve(state);r.revision=rev;return r;});}
-            if(ui::button({dock.x+158,by,120,44},"撤销",ui::Button::Secondary,!job.running()&&game.can_undo())){game.undo();save();}
-            if(ui::dock_icon({center-72,by+2,40,40},ui::Icon::Camera,"恢复默认视角"))camera.reset();
-            if(ui::dock_icon({center-20,by+2,40,40},ui::Icon::Xray,"空间透视",true,"campaign-xray",xray))xray=!xray;
-            ui::dock_icon({center+32,by+2,40,40},ui::Icon::Help,"左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放");
-            if(ui::button({dock.x+dock.width-118,by,110,44},"重置",ui::Button::Danger)){auto r=current;begin(r,campaign_mode);save();}
-
-            float side_bottom=sidebar.y+sidebar.height;
-            if(!campaign_mode&&ui::button({px+16,side_bottom-64,pw-32,44},"分析当前剩余空间",ui::Button::Primary,!game.busy()&&!job.running()&&!lab.model().busy())){game.pause(true);lab.load(game.state());lab_return_play=true;screen=Screen::Lab;}
-            if(campaign_mode){
-                const Rectangle seed_card{px,dock.y,pw,dock.height};
-                ui::glass_surface(seed_card,ui::mix(theme.panel,theme.hover,.10f),16);
-                ui::label("关卡种子",px+18,seed_card.y+8);
-                ui::text(ui::ellipsis(std::to_string(current.seed),pw-100,13),px+18,seed_card.y+31,13,theme.ink);
-                if(ui::icon_button({px+pw-56,seed_card.y+(seed_card.height-40)/2,40,40},ui::Icon::Copy,"复制关卡种子"))SetClipboardText(std::to_string(current.seed).c_str());
-            }
+            y+=156;
+            ui::action_history(x,y,w,game.actions());
+            const float by=height-76.f,cell=(w-96)/3;
             if(hint_message!=game.message())hint_message.clear();
-            if(job.running()||!hint_message.empty())
-                ui::wrapped(job.running()?"正在后台求解…":hint_message,px+18,side_bottom-(campaign_mode?60:125),pw-36,14,theme.accent);
-
+            if(job.running()||!hint_message.empty()){
+                const auto msg=ui::ellipsis(job.running()?"正在后台求解…":hint_message,w-16,15);
+                ui::box({x,by-40,w,32},theme.hover,10);
+                ui::text(msg,x+(w-ui_measure(msg,15).x)/2,by-35,15,theme.accent);
+            }
+            if(!campaign_mode&&ui::button({x,by-98,w,42},"分析当前剩余空间",ui::Button::Secondary,!game.busy()&&!job.running()&&!lab.model().busy())){game.pause(true);lab.load(state);lab_return_play=true;screen=Screen::Lab;}
+            auto slot=[&](int i){return Rectangle{x+i*(cell+8),by,cell,48};};
+            const bool ready=!game.busy()&&!job.running();
+            if(ui::resource_button(slot(0),0,"反向",state.reverse_remaining(),ready&&id&&game.can_reverse(id))){if(game.reverse(id))save();}
+            if(ui::resource_button(slot(1),1,"提示",state.hint_remaining(),ready&&state.hint_remaining()>0)){
+                auto rev=game.revision();
+                job.start([state,rev]{JobResult r;r.solve=Solver::solve(state);r.revision=rev;return r;});
+            }
+            if(ui::resource_button(slot(2),2,"撤销",state.undo_remaining(),ready&&game.can_undo())){game.undo();save();}
+            if(ui::button({x+w-72,by,72,48},"重置",ui::Button::Danger,ready)){auto r=current;begin(r,campaign_mode);save();}
 
         }else if(screen==Screen::Paused){
 
@@ -671,14 +698,14 @@ int run_game(int argc,char** argv){
         }
         if(campaign_ui_smoke){
             auto path=executable/"campaign-ui-captures";
-            if(frame==60||frame==130||frame==200||frame==250||frame==285||frame==315||frame==345){
+            if(frame==60||frame==130||frame==200||frame==250||frame==285||frame==315||frame==345||frame==375){
                 std::filesystem::create_directories(path);
                 Image shot{rlReadScreenPixels(GetRenderWidth(),GetRenderHeight()),GetRenderWidth(),GetRenderHeight(),1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
                 int count=0;auto bytes=ExportImageToMemory(shot,".png",&count);
-                const char* name=frame==60?"01-light-1280.png":frame==130?"02-dark-1100.png":frame==200?"03-light-1600.png":frame==250?"04-dark-1920.png":frame==285?"05-chapters.png":frame==315?"06-levels.png":"07-pause.png";
+                const char* name=frame==60?"01-light-1280.png":frame==130?"02-dark-1100.png":frame==200?"03-light-1600.png":frame==250?"04-dark-1920.png":frame==285?"05-chapters.png":frame==315?"06-levels.png":frame==345?"08-settings.png":"07-pause.png";
                 std::ofstream file(path/name,std::ios::binary);file.write(reinterpret_cast<const char*>(bytes),count);UnloadImage(shot);MemFree(bytes);
             }
-            if(frame==350){smoke_ok&=game.state().consistent()&&game.snapshot().actions.empty()&&current.number==19;std::cout<<"campaign_ui_smoke passed="<<smoke_ok<<" captures=7 state_unchanged=1\n";break;}
+            if(frame==380){smoke_ok&=game.state().consistent()&&game.snapshot().actions.empty()&&current.number==19;std::cout<<"campaign_ui_smoke passed="<<smoke_ok<<" captures=8 state_unchanged=1\n";break;}
         }
         if(editor_smoke){screen=Screen::Sandbox;bool verified=workspace.editor_smoke(frame);if(frame>30&&verified){Image shot{rlReadScreenPixels(GetRenderWidth(),GetRenderHeight()),GetRenderWidth(),GetRenderHeight(),1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};int n=0;auto bytes=ExportImageToMemory(shot,".png",&n);std::ofstream file(executable/"editor-smoke.png",std::ios::binary);file.write(reinterpret_cast<const char*>(bytes),n);MemFree(bytes);UnloadImage(shot);std::cout<<"editor_smoke passed=1 verified_saved=1 challenge_isolated=1\n";break;}if(frame>1000){smoke_ok=false;break;}}
         if(v2_smoke){

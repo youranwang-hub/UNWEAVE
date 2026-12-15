@@ -69,6 +69,7 @@ class SandboxWorkspace {
     void sync_parameters();
     void configuration(float x,float& y,float w);
     void challenge(float x,float& y,float w);
+    bool challenge_more_=false;
     void challenge_actions(float x,float y,float w);
     void timeline(float x,float& y,float w);
     void laboratory(float x,float& y,float w,float available);
@@ -87,7 +88,7 @@ public:
         if(frame==10){editor_.clear();editor_point({0,0,0});editor_point({1,0,0});editor_point({1,0,0});verify_editor();}
         return edited_record_.has_value()&&replay_solution(GameState(edited_record_->level),edited_record_->reference)&&session_.challenge().snapshot().actions.empty();
     }
-    void open(){configuration_=!session_.started();session_.resume();appearance_=0;seed_focus_=false;message_.clear();}
+    void open(){challenge_more_=false;configuration_=!session_.started();session_.resume();appearance_=0;seed_focus_=false;message_.clear();}
     void restore(const SavedSession& saved){session_.restore(saved);seen_epoch_=0;configuration_=false;sync_parameters();}
     void configure(bool value,bool advanced){advanced_=advanced;configure(value);}
     void configure(bool value){configuration_=value;scroll_=0;if(!value)session_.resume();}
