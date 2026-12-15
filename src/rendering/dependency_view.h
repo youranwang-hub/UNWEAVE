@@ -41,7 +41,6 @@ public:
 
 inline bool DependencyView::draw(Rectangle area,const GameState& state,int& selected,int scene_hover,bool full,int event_focus){
     using ui::text;
-    using ui::label;
     sync(state,full);
     if(edge&&edge->dependent!=representative_id(*data,selected))edge.reset();
     hovered=0;
@@ -75,7 +74,6 @@ inline bool DependencyView::draw(Rectangle area,const GameState& state,int& sele
     graph_pan_.x=std::clamp(graph_pan_.x,-dx,dx);
     graph_pan_.y=std::clamp(graph_pan_.y,-dy,dy);
     text("当前空间 · 依赖结构",area.x+14,area.y+13,14);
-    if(area.width>=430)label("滚轮缩放 · 中键平移",area.x+area.width-213,area.y+22);
     text(std::to_string(data->ids().size())+" 节点 · "+std::to_string(data->edges().size())+" 边",area.x+14,area.y+39,12,theme.muted);
     DrawLineEx({area.x+1,area.y+65},{area.x+area.width-1,area.y+65},1,theme.border);
     Rectangle plot{area.x+2,area.y+66,area.width-4,area.height-68};

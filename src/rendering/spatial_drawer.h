@@ -50,8 +50,8 @@ public:
         if(std::abs(split_-target)<.5f){split_=target;returning_=false;}
         return split_=std::clamp(split_,lo,width-400);
     }
-    float update(float width,float height,float base,float dt,bool enabled){
-        if(!enabled||!IsWindowFocused()){
+    float update(float width,float height,float base,float dt,bool enabled,bool paused=false){
+        if(!enabled||paused||!IsWindowFocused()){
             cancel();
             returning_=false;
             if(!enabled)open_=false;
@@ -100,8 +100,6 @@ public:
         const float x=r.x,y=r.y,w=r.width,bottom=y+r.height;
         ui::draw_icon(ui::Icon::Analyze,{x+12,y+18},theme.accent,22);
         text("空间解析",x+32,y+4,21);
-        if(w>430)ui::label("单击选中 · 双击抽离",x+w-203,y+8);
-        const bool collapse=ui::icon_button({x+w-38,y,36,36},ui::Icon::Next,"收起空间解析");
         const float legend=bottom-142;
         view_.draw({x,y+46,w-8,legend-y-58},state,selected,scene_hover,full);
         text("实线 · 物理阻挡     虚线 · 钥匙条件",x+4,legend,13,theme.muted);
@@ -113,12 +111,11 @@ public:
             }
         }
         ui::glass_surface({x,legend+30,w,110},theme.panel,14,false);
-        if(collapse)toggle();
         const auto& graph=*view_.data;
         const int focus=representative_id(graph,selected);
         if(!focus){
             text("选择箭头",x+16,legend+48,17);
-            ui::label(w>430?"点击图中节点，查看前置和后继":"单击选中 · 双击抽离 · 右键反向",x+16,legend+87);
+            ui::label("点击图中节点，查看前置和后继",x+16,legend+87);
             return;
         }
         DrawCircleV({x+21,legend+53},6,VisualStyle::identity(selected));

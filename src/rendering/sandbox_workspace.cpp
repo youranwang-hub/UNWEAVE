@@ -199,7 +199,7 @@ void SandboxWorkspace::challenge_actions(float x,float y,float w){
     const bool playing=session_.started()&&!g.complete();
     if(playing&&!challenge_more_&&!g.paused()){
         const auto feedback=session_.hinting()?std::string("正在计算提示…"):g.message();
-        if(feedback!="已恢复当前关卡"&&feedback!="选择箭头以尝试抽离"){
+        if(feedback!="箭头已抽离"&&feedback!="已恢复当前关卡"&&feedback!="选择箭头以尝试抽离"){
             if(g.hint_arrow()&&!session_.hinting())ui::box({x,y-40,w,32},theme.hover,10);
             const auto msg=ui::ellipsis(feedback,w-16,15);
             text(msg,x+(w-ui_measure(msg,15).x)/2,y-35,15,theme.accent);
@@ -219,9 +219,9 @@ void SandboxWorkspace::challenge_actions(float x,float y,float w){
         if(ui::button(slot(2),"重置",Button::Danger,playing&&!busy)){
             challenge_more_=false;reset_confirmation_=confirm_=true;
         }
-    }else if(!playing||g.paused()){
-        if(ui::button({x,y,w-56,48},g.complete()?"重新挑战":playing?"继续游戏":"开始自由挑战",Button::Primary,!busy)){
-            if(g.complete())session_.restart();else if(playing)session_.toggle_pause();else session_.start();
+    }else if(!playing){
+        if(ui::button({x,y,w-56,48},g.complete()?"重新挑战":"开始自由挑战",Button::Primary,!busy)){
+            if(g.complete())session_.restart();else session_.start();
         }
     }else{
         if(ui::resource_button(slot(0),0,"反向",state.reverse_remaining(),!busy&&g.can_reverse(selected_)))g.reverse(selected_);
@@ -432,18 +432,20 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
     appearance_=std::min(1.0f,appearance_+dt*3);
     if(seen_epoch_!=session_.epoch()){bool first=seen_epoch_==0;seen_epoch_=session_.epoch();drawer_={};lab_click_.cancel();camera_=CameraController(session_.record().level.dimensions);selected_=hover_=0;graph_view_={};configuration_=first&&!session_.started();message_.clear();solution_playback_=false;if(!first)sync_parameters();scroll_=0;appearance_=0;}
     float width=float(display::width()),height=float(display::height());int layout_mode=editing_?3:configuration_?0:session_.analyzing()?2:1;
-    if(layout_mode!=split_mode_||confirm_||!IsWindowFocused()){split_dragging_=split_armed_=false;split_mode_=layout_mode;}
+    const bool active_challenge=layout_mode==1&&session_.started()&&!session_.challenge().complete();
+    const bool paused=active_challenge&&session_.challenge().paused()&&!session_.generating();
+    if(layout_mode!=split_mode_||paused||confirm_||!IsWindowFocused()){split_dragging_=split_armed_=false;split_mode_=layout_mode;}
     float target=workspace_layout_.boundary(width,layout_mode)/width;
     if(!split_dragging_)split_+=(target-split_)*(1-std::exp(-9*dt));
     float boundary=WorkspaceLayout::clamp_boundary(width,layout_mode,width*split_);
-    const bool spatial_available=layout_mode==1&&session_.started()&&!session_.challenge().complete()&&!developer_;
-    boundary=drawer_.update(width,height,boundary,dt,spatial_available&&!confirm_&&!split_dragging_);
-    Rectangle divider{boundary-7,76,14,height-76};bool split_hover=!drawer_.open()&&!drawer_.captured&&!confirm_&&CheckCollisionPointRec(display::mouse(),divider);
+    const bool spatial_available=active_challenge&&!developer_;
+    boundary=drawer_.update(width,height,boundary,dt,spatial_available&&!confirm_&&!split_dragging_,paused);
+    Rectangle divider{boundary-7,76,14,height-76};bool split_hover=!paused&&!drawer_.open()&&!drawer_.captured&&!confirm_&&CheckCollisionPointRec(display::mouse(),divider);
     if((split_hover||split_armed_)&&!confirm_&&IsWindowFocused()&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)){split_dragging_=true;pointer_owner_=4;challenge_press_arrow_=0;ui::active_control.clear();}
     bool split_capture=split_dragging_;
     if(split_dragging_){workspace_layout_.drag(width,layout_mode,float(display::mouse_x()));boundary=workspace_layout_.boundary(width,layout_mode);split_=boundary/width;if(!IsMouseButtonDown(MOUSE_BUTTON_LEFT))split_dragging_=false;}
     split_armed_=!confirm_&&split_hover&&!IsMouseButtonDown(MOUSE_BUTTON_LEFT);
-    ui::pointer_captured=split_capture||drawer_.captured;
+    ui::pointer_captured=paused||split_capture||drawer_.captured;
     if(split_hover||split_capture)SetMouseCursor(MOUSE_CURSOR_RESIZE_EW);
     DrawRectangle(0,0,int(width),76,theme.panel);DrawLine(0,75,int(width),75,theme.border);
     if(ui::button({22,17,94,40},"← 首页",Button::Text)){if(editing_)close_editor();session_.suspend();return true;}
@@ -451,7 +453,11 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
     const char* scene_help=(session_.analyzing()||drawer_.open())&&!configuration_&&!editing_
         ?"单击选中 · 双击抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放"
         :"左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放";
-    if(ui::icon_button({width-62,17,40,40},ui::Icon::Help,"查看场景操作")){notify(scene_help);}
+    if(layout_mode==1&&ui::button({width-150,15,132,44},"暂停游戏",Button::Secondary,
+            active_challenge&&!session_.hinting()&&!session_.generating())){
+        challenge_more_=false;
+        session_.toggle_pause();
+    }
     constexpr float outer=14, gutter=10;
     const Rectangle left{outer,90,boundary-gutter-outer,height-90-outer};
     const Rectangle right{boundary+gutter,left.y,width-boundary-gutter-outer,left.height};
@@ -536,8 +542,9 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
     }
     if(!configuration_)seed_focus_=false;
     if(!editing_&&!confirm_&&!seed_focus_){for(int key=GetKeyPressed();key;key=GetKeyPressed()){
+        if(paused&&key!=KEY_ESCAPE)continue;
         if(key==KEY_F)camera_.reset();if(key==KEY_X)xray_=!xray_;
-        if(key==KEY_ESCAPE&&!session_.generating()){if(challenge_more_)challenge_more_=false;else if(configuration_){configuration_=false;session_.resume();scroll_=0;}else if(!session_.hinting()&&!session_.generating())session_.toggle_pause();}
+        if(key==KEY_ESCAPE&&!session_.generating()){if(challenge_more_)challenge_more_=false;else if(configuration_){configuration_=false;session_.resume();scroll_=0;}else if((active_challenge||session_.analyzing())&&!session_.hinting())session_.toggle_pause();}
         if(!session_.analyzing()&&!configuration_&&session_.started()&&!session_.generating()&&!session_.hinting()&&!session_.challenge().paused()&&!session_.challenge().busy()){
             if(key==KEY_SPACE&&selected_)session_.challenge().request_extract(selected_);
             if(key==KEY_R&&session_.challenge().can_reverse(selected_))session_.challenge().reverse(selected_);
@@ -694,12 +701,20 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
         ui::tooltip({status_x,meta_y,available,21},"space-status",status_text);
     float grip=ui::ease("workspace-divider",split_hover||split_capture?1.0f:0.0f);
 
-    if(spatial_available&&!confirm_)drawer_.handle();
+    if(spatial_available&&!confirm_&&!paused)drawer_.handle();
     if(!drawer_.open())ui::box({boundary-3,left.y+left.height*.5f-24,6,48},ui::mix(theme.border,theme.accent,grip),4);
     if(confirm_){
         DrawRectangle(0,0,int(width),int(height),Fade(BLACK,.38f));Rectangle dialog{width/2-240,height/2-110,480,220};ui::box(dialog,theme.panel,16);text(editor_resize_?"修改边长并清空设计？":editor_clear_?"清空当前设计？":reset_confirmation_?"重置当前挑战？":"替换当前空间？",dialog.x+26,dialog.y+26,26);ui::wrapped(editor_resize_||editor_clear_?"当前箭头和草稿将被清空，取消可保留。":reset_confirmation_?"操作历史与资源将恢复为初始状态。":"未完成的挑战将被替换，取消可保留当前进度。",dialog.x+26,dialog.y+75,dialog.width-52);
         if(ui::button({dialog.x+26,dialog.y+140,198,44},"取消")){confirm_=false;editor_apply_=false;editor_resize_=editor_clear_=false;edit_size_=editor_.level().dimensions.x;}
         if(ui::button({dialog.x+240,dialog.y+140,214,44},editor_resize_||editor_clear_?"确认清空":editor_apply_?"确认试玩":reset_confirmation_?"确认重置":"确认生成",Button::Danger)){if(editor_resize_||editor_clear_){if(editor_resize_)editor_.resize({edit_size_,edit_size_,edit_size_});else editor_.clear();edit_y_=0;camera_=CameraController(editor_.level().dimensions);refresh_editor();editor_resize_=editor_clear_=confirm_=false;}else if(editor_apply_){session_.use_design(*edited_record_);editing_=false;configuration_=false;session_.start();editor_apply_=confirm_=false;}else if(reset_confirmation_){session_.restart();confirm_=reset_confirmation_=false;}else start_generation();}
+    }
+    if(active_challenge&&session_.challenge().paused()&&!session_.generating()&&!confirm_){
+        ui::pointer_captured=false;
+        ui::focus_items.clear();
+        const auto action=ui::pause_menu(int(width),int(height),"自由挑战",!busy);
+        if(action==ui::PauseAction::Resume)session_.toggle_pause();
+        if(action==ui::PauseAction::Restart){session_.restart();selected_=hover_=0;scroll_=0;}
+        if(action==ui::PauseAction::Home){session_.toggle_pause();session_.suspend();return true;}
     }
     if(!IsMouseButtonDown(MOUSE_BUTTON_LEFT)&&!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonDown(MOUSE_BUTTON_MIDDLE))pointer_owner_=0;
     return false;
