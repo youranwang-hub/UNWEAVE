@@ -3,7 +3,7 @@
 #include "application/sandbox_session.h"
 #include "rendering/scene_viewport.h"
 #include "rendering/ui_components.h"
-#include "rendering/graph_layout.h"
+#include "rendering/dependency_view.h"
 #include <set>
 #include "application/arrow_editor.h"
 #include <map>
@@ -55,20 +55,16 @@ class SandboxWorkspace {
     bool wheel_consumed_=false;
     int adjacency_offset_=0;
     void adjacency_list(float x,float& y,float w);
-    int pointer_owner_=0,graph_hover_=0;
-    std::optional<DependencyEdge> selected_edge_;
-    GraphLayout layout_;std::set<int> ready_nodes_;
+    int pointer_owner_=0;
+    DependencyView graph_view_;
     float timeline_target_=0;bool timeline_dragging_=false;
     int selected_=0,hover_=0,lab_tab_=0,detail_tab_=0,z_=0,body_step_=0;
     WorkspaceLayout workspace_layout_;
     bool split_dragging_=false,split_armed_=false;
     int split_mode_=-1;
-    float split_=0.55f,scroll_=0,content_height_=0,appearance_=0,graph_zoom_=1,graph_age_=0;
-    Vector2 graph_pan_{};Rectangle graph_area_{};
+    float split_=0.55f,scroll_=0,content_height_=0,appearance_=0;
+    Rectangle graph_area_{};
     std::size_t seen_epoch_=0;
-    std::optional<DependencyGraph> graph_;
-    std::string graph_key_;
-    std::map<int,Vector2> graph_positions_;
     void sync_parameters();
     void configuration(float x,float& y,float w);
     void challenge(float x,float& y,float w);
@@ -76,7 +72,6 @@ class SandboxWorkspace {
     void challenge_actions(float x,float y,float w);
     void timeline(float x,float& y,float w);
     void laboratory(float x,float& y,float w,float available);
-    void graph(Rectangle area);
     void advanced_details(float x,float& y,float w);
     void report(float x,float& y,float w);
     bool start_generation();
