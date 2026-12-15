@@ -89,6 +89,7 @@ bool GameController::undo() {
 HintResult GameController::accept_hint(SolveResult result,std::size_t revision) {
     HintResult hint;hint.solve=std::move(result);
     if(revision!=revision_ || busy() || paused_ || state_.hint_remaining()==0)return hint;
+    hint_arrow_=0;
     hint.status=hint.solve.status==SolveStatus::TIMEOUT?HintStatus::Timeout:
         hint.solve.status==SolveStatus::UNSOLVABLE?HintStatus::Unsolvable:HintStatus::Complete;
     if(hint.solve.status==SolveStatus::SOLVED && !hint.solve.actions.empty()) {
@@ -96,6 +97,7 @@ HintResult GameController::accept_hint(SolveResult result,std::size_t revision) 
         if(!apply_action(probe,hint.solve.actions.front()))return hint;
         hint.action=hint.solve.actions.front();hint.status=HintStatus::Available;hint.consumed=true;
         ++hints_used_;--state_.hint_remaining_;++revision_;
+        hint_arrow_=hint.action->arrow_id;hint_revision_=revision_;
         message_=(hint.action->kind==ActionKind::Reverse?"提示：反向箭头 ":"提示：抽离箭头或共生组 ")+std::to_string(hint.action->arrow_id);
     }else message_=hint.status==HintStatus::Timeout?"求解达到限制，尚无法确定可解性":"剩余反向预算内无解";
     return hint;

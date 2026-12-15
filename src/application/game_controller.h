@@ -47,6 +47,7 @@ public:
         return false;
     }
     const std::vector<SolverAction>& actions() const { return actions_; }
+    int hint_arrow() const { return !busy() && revision_==hint_revision_ ? hint_arrow_ : 0; }
     HintResult request_hint(const SearchLimits& limits = {});
     HintResult accept_hint(SolveResult result, std::size_t revision);
     void pause(bool paused) { paused_=paused; }
@@ -77,6 +78,7 @@ private:
     int mistakes_=0,hints_used_=0,undos_used_=0,reverse_target_=0,mistake_target_=0;
     double elapsed_=0;
     bool paused_=false;
-    std::size_t revision_=0;
+    std::size_t revision_=0, hint_revision_=0;
+    int hint_arrow_=0;
 };
 }

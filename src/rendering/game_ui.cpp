@@ -189,7 +189,7 @@ int run_game(int argc,char** argv){
 
                 else{notice=result->generation->status==GenerationStatus::InvalidConfig?"生成参数无效，请调整参数。":result->generation->status==GenerationStatus::AttemptLimit?"达到候选尝试上限，请更换种子或调整参数。":"候选未通过质量或可解性验证，请更换种子或调整参数。";screen=Screen::Infinite;}
 
-            }else if(result->solve){const auto hint=game.accept_hint(std::move(*result->solve),result->revision);hint_message=game.message();if(hint.action)hover=hint.action->arrow_id;save();}
+            }else if(result->solve){game.accept_hint(std::move(*result->solve),result->revision);hint_message=game.message();save();}
 
         }
 
@@ -595,7 +595,7 @@ int run_game(int argc,char** argv){
 
             float by=dock.y+8,center=dock.x+dock.width/2;
             ui::glass_surface(dock,ui::mix(theme.panel,theme.hover,.10f),16);
-            if(ui::button({dock.x+8,by,140,44},"提示",ui::Button::Secondary,!game.busy()&&!job.running()&&game.state().hint_remaining()>0)){auto state=game.state();auto rev=game.revision();job.start([state,rev]{JobResult r;r.solve=Solver::solve(state);r.revision=rev;return r;});}
+            if(ui::button({dock.x+8,by,140,44},"提示",ui::Button::Primary,!game.busy()&&!job.running()&&game.state().hint_remaining()>0)){auto state=game.state();auto rev=game.revision();job.start([state,rev]{JobResult r;r.solve=Solver::solve(state);r.revision=rev;return r;});}
             if(ui::button({dock.x+158,by,120,44},"撤销",ui::Button::Secondary,!job.running()&&game.can_undo())){game.undo();save();}
             if(ui::dock_icon({center-72,by+2,40,40},ui::Icon::Camera,"恢复默认视角"))camera.reset();
             if(ui::dock_icon({center-20,by+2,40,40},ui::Icon::Xray,"空间透视",true,"campaign-xray",xray))xray=!xray;

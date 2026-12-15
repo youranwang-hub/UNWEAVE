@@ -1,6 +1,7 @@
 #pragma once
 #include "rendering/prototype.h"
 #include "raymath.h"
+#include "rlgl.h"
 #include "rendering/theme.h"
 #include <algorithm>
 #include <cmath>
@@ -14,9 +15,17 @@ public:
     }
     void release(){if(texture_.id){UnloadRenderTexture(texture_);texture_={};}}
     ~SceneViewport(){if(IsWindowReady())release();}
-    void draw(const SceneRenderer& renderer,const GameController& game,Camera3D camera,Rectangle area,int selected,bool xray,bool dark,bool fit=false,const std::function<void()>& overlay={}){
+    void draw(const SceneRenderer& renderer,const GameController& game,Camera3D camera,Rectangle area,int selected,bool xray,bool dark,bool fit=false,const std::function<void()>& overlay={},int reserve_width=0,bool show_hint=true){
         int w=std::max(1,static_cast<int>(area.width))*2,h=std::max(1,static_cast<int>(area.height))*2;
-        if(texture_.texture.width!=w||texture_.texture.height!=h){release();texture_=LoadRenderTexture(w,h);SetTextureFilter(texture_.texture,TEXTURE_FILTER_BILINEAR);}
+        // A centered crop preserves vertical FOV and the picking ray as the divider moves.
+        const int buffer_width=std::max(w,reserve_width*2);
+        if(texture_.texture.width!=buffer_width||texture_.texture.height!=h){
+            // Texture allocation changes the bound framebuffer. Flush the parent UI first.
+            rlDrawRenderBatchActive();
+            release();
+            texture_=LoadRenderTexture(buffer_width,h);
+            SetTextureFilter(texture_.texture,TEXTURE_FILTER_BILINEAR);
+        }
         if(fit)camera=fitted(camera,game.state().level().dimensions,{float(w),float(h)});
         BeginTextureMode(texture_);ClearBackground(fit?stage(dark):make_theme(dark).panel);
         if(fit){
@@ -29,8 +38,24 @@ public:
                 DrawCircleV({center.x+r*std::cos(angle),center.y+r*std::sin(angle)},6,theme.accent);
             }
         }
-        renderer.draw(game,camera,selected,xray,dark,false);if(overlay){BeginMode3D(camera);overlay();EndMode3D();}EndTextureMode();display::restore_target();
-        DrawTexturePro(texture_.texture,{0,0,float(w),-float(h)},area,{0,0},0,WHITE);
+        const int hint=show_hint&&!fit?game.hint_arrow():0;
+        renderer.draw(game,camera,hint?hint:selected,xray,dark,false);if(overlay){BeginMode3D(camera);overlay();EndMode3D();}EndTextureMode();display::restore_target();
+        DrawTexturePro(texture_.texture,{(buffer_width-w)*.5f,0,float(w),-float(h)},area,{0,0},0,WHITE);
+        if(hint){
+            const auto& state=game.state();
+            for(const auto& arrow:state.level().arrows)if(arrow.id==hint){
+                auto head=world(state.arrow(hint).reversed?arrow.path.back():arrow.path.front());
+                auto point=GetWorldToScreenEx(head,camera,w/2,h/2);
+                point.x+=area.x;point.y+=area.y;
+                if(!CheckCollisionPointRec(point,area))break;
+                float radius=22+3*std::sin(float(GetTime())*4);
+                display::scissor(int(area.x),int(area.y),int(area.width),int(area.height));
+                DrawRing(point,radius-4,radius+1,0,360,64,WHITE);
+                DrawRing(point,radius-3,radius,0,360,64,theme.accent);
+                EndScissorMode();
+                break;
+            }
+        }
     }
     static Camera3D fitted(Camera3D camera,Point3D d,Vector2 size){
         float radius=Vector3Length({float(d.x),float(d.y),float(d.z)})*0.5f+0.45f;

@@ -19,7 +19,9 @@ void resources(){
  check(g.request_extract(1),"Failed operation accepted for feedback");g.update(1);
  check(g.mistakes()==1&&g.state().reverse_remaining()==3&&g.state().grid().cells()==original,"Mistake costs no resources");
  const auto hint=g.request_hint();check(hint.consumed&&g.hints_used()==1&&g.state().hint_remaining()==2,"Hint consumption");
+ check(hint.action&&g.hint_arrow()==hint.action->arrow_id,"Highlight recommended arrow");
  check(g.reverse(1)&&g.state().reverse_remaining()==2,"Reverse costs one");
+ check(!g.hint_arrow(),"Clear highlight after state change");
  check(g.undo()&&!g.state().arrow(1).reversed&&g.state().reverse_remaining()==3&&g.state().undo_remaining()==4,"Undo reverse refund");
  check(g.hints_used()==1&&g.mistakes()==1&&g.state().hint_remaining()==2&&g.undos_used()==1,"Non-restoring counters");
  check(g.request_extract(2),"Extract request");g.update(100);check(g.state().arrow(2).removed,"Extract commit");
