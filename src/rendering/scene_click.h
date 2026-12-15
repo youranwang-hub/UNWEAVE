@@ -17,4 +17,24 @@ public:
         return result;
     }
 };
+
+// Count only completed scene clicks, never a selection from the graph.
+class LabDoubleClick {
+    int arrow_=0;
+    double time_=0;
+    Vector2 point_{};
+public:
+    void cancel(){arrow_=0;}
+    bool click(int arrow,Vector2 point,double now){
+        const float dx=point.x-point_.x,dy=point.y-point_.y;
+        if(arrow&&arrow==arrow_&&now-time_<=0.4&&dx*dx+dy*dy<=36){
+            cancel();
+            return true;
+        }
+        arrow_=arrow;
+        point_=point;
+        time_=now;
+        return false;
+    }
+};
 }

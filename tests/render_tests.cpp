@@ -21,6 +21,15 @@ int main(){try{
  check(limited.solve.status==SolveStatus::TIMEOUT&&limited.solve.visited_nodes==0,"Search limit fixture must match real solver");
  check(lab_result_summary(limited,large_state)==lab_search_limit(large_state),"Search limit explanation missing");
  auto topology=TopologicalSolver::solve(large_state);check(topology.status==TopologicalStatus::Solved,"Large topology alternative must remain usable");
+ LabDoubleClick lab_click;
+ check(!lab_click.click(1,{100,100},1.0),"Single lab click must only select");
+ check(lab_click.click(1,{102,101},1.2),"Double lab click must extract");
+ check(!lab_click.click(1,{100,100},1.3),"Triple click dispatched twice");
+ check(!lab_click.click(2,{100,100},1.4),"Different arrows formed a double click");
+ check(!lab_click.click(2,{100,100},2.0),"Slow clicks formed a double click");
+ check(!lab_click.click(2,{120,100},2.1),"Distant clicks formed a double click");
+ lab_click.cancel();
+ check(!lab_click.click(2,{120,100},2.2),"Interrupted clicks formed a double click");
  SceneClick right_click;
  auto press=[&](bool eligible=true){return right_click.update(true,true,false,eligible,{100,100},1);};
  auto release=[&](Vector2 position=Vector2{100,100},int hit=1){return right_click.update(false,false,true,true,position,hit);};

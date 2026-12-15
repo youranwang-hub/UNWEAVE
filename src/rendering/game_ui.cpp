@@ -758,7 +758,13 @@ int run_game(int argc,char** argv){
                 workspace.model().use_design(r);workspace.play();workspace.analyze();workspace.algorithm_mode(2);phase=3;settled=0;
             }else{std::cout<<"v2_workspace_smoke passed="<<smoke_ok<<" captures=10 generated_verified="<<(workspace.model().epoch()==2)<<" camera_retained=1 trace_observation_preserved_progress=1\n";break;}}
             if(lab_clarity_smoke&&phase==3&&++settled>40){capture("11-search-limit-dark.png");settings.dark=false;phase=4;settled=0;}
-            if(lab_clarity_smoke&&phase==4&&++settled>40){capture("12-search-limit-light.png");smoke_ok&=workspace.model().record().level.arrows.size()>SearchLimits{}.max_arrows&&!workspace.model().lab().busy()&&!workspace.model().lab().analysis()&&workspace.model().challenge().snapshot().actions.empty();std::cout<<"lab_clarity_smoke passed="<<smoke_ok<<" oversized_search_idle=1 challenge_isolated=1 captures=12\n";break;}
+            if(lab_clarity_smoke&&phase==4&&++settled>40){capture("12-search-limit-light.png");smoke_ok&=workspace.model().record().level.arrows.size()>SearchLimits{}.max_arrows&&!workspace.model().lab().busy()&&!workspace.model().lab().analysis()&&workspace.model().challenge().snapshot().actions.empty();workspace.algorithm_mode(0);workspace.lab_details_smoke(1);phase=5;settled=0;}
+            if(lab_clarity_smoke&&phase==5&&++settled>30){
+                capture("13-occupancy.png");workspace.lab_details_smoke(2);phase=6;settled=0;
+            }
+            if(lab_clarity_smoke&&phase==6&&++settled>30){
+                capture("14-adjacency.png");
+                std::cout<<"lab_clarity_smoke passed="<<smoke_ok<<" oversized_search_idle=1 challenge_isolated=1 captures=14\n";break;}
             if(frame>5000){smoke_ok=false;std::cout<<"v2_workspace_smoke passed=0 phase="<<phase<<'\n';break;}
         }
         ++frame;

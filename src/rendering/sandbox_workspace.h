@@ -29,6 +29,7 @@ class SandboxWorkspace {
     Vector2 editor_press_{},challenge_press_{};
     int challenge_press_arrow_=0;
     SceneClick reverse_click_;
+    LabDoubleClick lab_click_;
     int edit_x_=0,edit_y_=0,edit_z_=0,edit_size_=5;
     std::string editor_notice_;
     void edit_panel(float x,float& y,float w);
@@ -44,14 +45,16 @@ class SandboxWorkspace {
     GenerationConfig config_;
     CompositeConfig special_;
     std::string seed_="105",message_;
-    bool reset_confirmation_=false;bool solution_playback_=false;bool configuration_=true,advanced_=false,locked_dimensions_=true,xray_=false,confirm_=false,seed_focus_=false,details_=false;
+    bool reset_confirmation_=false;bool solution_playback_=false;bool configuration_=true,advanced_=false,xray_=false,confirm_=false,seed_focus_=false,details_=false;
     std::size_t pick_index_=0;
     std::vector<int> pick_hits_;
     float notice_time_=0;
     void notify(std::string text){message_=std::move(text);notice_time_=4;}
     std::optional<DifficultyMetrics> metrics_;
     std::string metrics_key_;
-    bool graph_wheel_=false;
+    bool wheel_consumed_=false;
+    int adjacency_offset_=0;
+    void adjacency_list(float x,float& y,float w);
     int pointer_owner_=0,graph_hover_=0;
     std::optional<DependencyEdge> selected_edge_;
     GraphLayout layout_;std::set<int> ready_nodes_;
@@ -83,6 +86,9 @@ public:
     SandboxSession& model(){return session_;}
     const CameraController& camera()const{return camera_;}
     void design_path(std::filesystem::path path){design_path_=std::move(path);}
+    void lab_details_smoke(int tab){
+        details_=true;detail_tab_=tab;scroll_=535;
+    }
     bool editor_smoke(int frame){
         if(frame==1)open_editor();
         if(frame==10){editor_.clear();editor_point({0,0,0});editor_point({1,0,0});editor_point({1,0,0});verify_editor();}
