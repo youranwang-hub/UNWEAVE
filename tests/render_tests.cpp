@@ -2,7 +2,7 @@
 #include "application/arrow_editor.h"
 #include "rendering/editor_coordinates.h"
 #include "rendering/workspace_layout.h"
-#include "rendering/scene_click.h"
+#include "rendering/spatial_drawer.h"
 #include "rendering/lab_presentation.h"
 #include "rendering/scene_viewport.h"
 #include "rendering/graph_layout.h"
@@ -21,6 +21,24 @@ int main(){try{
  check(limited.solve.status==SolveStatus::TIMEOUT&&limited.solve.visited_nodes==0,"Search limit fixture must match real solver");
  check(lab_result_summary(limited,large_state)==lab_search_limit(large_state),"Search limit explanation missing");
  auto topology=TopologicalSolver::solve(large_state);check(topology.status==TopologicalStatus::Solved,"Large topology alternative must remain usable");
+ SpatialDrawer drawer;
+ auto drag=[&](float x,bool press,bool down){
+     return drawer.layout(1280,800,832,.5f,{x,438},press,down,!down);
+ };
+ drag(1265,true,true);
+ const float boundary=drag(1265,false,false);
+ check(drawer.open()&&boundary<832,"Edge click should open the graph");
+ drag(boundary,true,true);
+ check(drag(200,false,true)==WorkspaceLayout::minimum_scene,"Dragging must preserve scene width");
+ drag(1250,false,false);
+ check(!drawer.open(),"Dragging back to edge should dock the graph");
+ drag(1270,true,true);drag(730,false,false);
+ check(drawer.open(),"Pulling the edge should open the graph");
+ int selection=0;
+ check(!drawer.select(3,{20,20},1,selection)&&selection==3,"Graph mode single click must only inspect");
+ check(drawer.select(3,{20,20},1.2,selection),"Graph mode double click must extract");
+ drawer.select(3,{20,20},2,selection);drawer.close();drawer.toggle();
+ check(!drawer.select(3,{20,20},2.1,selection),"Closing drawer must cancel pending clicks");
  LabDoubleClick lab_click;
  check(!lab_click.click(1,{100,100},1.0),"Single lab click must only select");
  check(lab_click.click(1,{102,101},1.2),"Double lab click must extract");
