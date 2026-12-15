@@ -171,7 +171,8 @@ int run_game(int argc,char** argv){
 
     std::string hint_message;
     SceneClick reverse_click;
-    auto begin=[&](LevelRecord record,bool mainline){job.cancel();hover=inspected=0;current=std::move(record);campaign_mode=mainline;game=GameController(current.level);game.targets(current.reverse_target,current.mistake_target);camera=CameraController(current.level.dimensions);reverse_click.cancel();hint_message.clear();awarded=false;notice.clear();shown_progress=0;complete_age=0;screen=Screen::Playing;};
+    SpatialDrawer campaign_drawer;
+    auto begin=[&](LevelRecord record,bool mainline){campaign_drawer={};job.cancel();hover=inspected=0;current=std::move(record);campaign_mode=mainline;game=GameController(current.level);game.targets(current.reverse_target,current.mistake_target);camera=CameraController(current.level.dimensions);reverse_click.cancel();hint_message.clear();awarded=false;notice.clear();shown_progress=0;complete_age=0;screen=Screen::Playing;};
 
     auto save=[&](){try{store.save_session(current,game,campaign_mode);saved=store.load_session(warning);}catch(const std::exception& e){notice=e.what();}};
 
@@ -194,7 +195,7 @@ int run_game(int argc,char** argv){
 
                 else{notice=result->generation->status==GenerationStatus::InvalidConfig?"生成参数无效，请调整参数。":result->generation->status==GenerationStatus::AttemptLimit?"达到候选尝试上限，请更换种子或调整参数。":"候选未通过质量或可解性验证，请更换种子或调整参数。";screen=Screen::Infinite;}
 
-            }else if(result->solve){game.accept_hint(std::move(*result->solve),result->revision);hint_message=game.message();save();}
+            }else if(result->solve){game.accept_hint(std::move(*result->solve),result->revision);hint_message=game.message();if(game.hint_arrow())inspected=game.hint_arrow();save();}
 
         }
 
@@ -225,27 +226,39 @@ int run_game(int argc,char** argv){
         if(escape){if(screen==Screen::Playing){game.pause(true);screen=Screen::Paused;save();}else if(screen==Screen::Paused){game.pause(false);screen=Screen::Playing;}else back();}
 
         if(screen!=Screen::Playing)reverse_click.cancel();
-        const float split=display::width()*.65f;
+        const float split=campaign_drawer.update(float(display::width()),float(display::height()),
+            display::width()*.65f,dt,screen==Screen::Playing);
         const Rectangle scene_card{14,90,split-24,display::height()-104.f};
         const Rectangle playing_area{19,176,scene_card.width-10,display::height()-274.f};
+        auto play_camera=[&]{
+            auto c=camera.camera();
+            const float aspect=playing_area.width/playing_area.height;
+            if(aspect<1)c.fovy=2*std::atan(std::tan(c.fovy*DEG2RAD/2)/aspect)*RAD2DEG;
+            return c;
+        };
         const Rectangle sidebar{split+10,90,display::width()-split-24,scene_card.height};
         const Rectangle dock{split-248,display::height()-80.f,212,56};
         if(screen==Screen::Playing){
 
-            const auto scene_mouse=display::mouse();const bool scene_input=CheckCollisionPointRec(scene_mouse,playing_area);
+            const auto scene_mouse=display::mouse();const bool scene_input=!campaign_drawer.captured&&CheckCollisionPointRec(scene_mouse,playing_area);
 
             camera.update(scene_input);const auto mouse=display::mouse();if(Vector2Distance(mouse,last_mouse)>2)cycle=0;last_mouse=mouse;
 
-            const auto hits=MousePicker::hits(SceneViewport::ray(mouse,camera.camera(),playing_area),game.state());hover=hits.empty()||!scene_input?0:hits[xray?cycle%hits.size():0];
+            const auto hits=MousePicker::hits(SceneViewport::ray(mouse,play_camera(),playing_area),game.state());hover=hits.empty()||!scene_input?0:hits[xray?cycle%hits.size():0];
 
-            if(scene_input&&hover&&!job.running()&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)){
+            if(campaign_drawer.open()){
+                if(int id=campaign_drawer.scene_click(scene_input,hover,inspected,!job.running()&&!game.busy())){
+                    audio.play(Cue::Select);
+                    if(game.request_extract(id))save();
+                }
+            }else if(scene_input&&hover&&!job.running()&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)&&!IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)){
 
                 audio.play(Cue::Select);if(game.request_extract(hover))save();
 
             }
 
             int reverse_arrow=reverse_click.update(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT),IsMouseButtonDown(MOUSE_BUTTON_RIGHT),IsMouseButtonReleased(MOUSE_BUTTON_RIGHT),scene_input&&IsWindowFocused()&&!game.busy()&&!job.running(),mouse,hover,IsMouseButtonDown(MOUSE_BUTTON_LEFT)||IsMouseButtonDown(MOUSE_BUTTON_MIDDLE));
-            if(reverse_arrow){if(game.can_reverse(reverse_arrow)){audio.play(Cue::Select);if(game.reverse(reverse_arrow))save();}else notice="当前箭头不可反向或次数已用完";}
+            if(reverse_arrow){inspected=reverse_arrow;if(game.can_reverse(reverse_arrow)){audio.play(Cue::Select);if(game.reverse(reverse_arrow))save();}else notice="当前箭头不可反向或次数已用完";}
             const auto revision=game.revision();game.update(dt,settings.animation_speed);
 
             if(revision!=game.revision())save();
@@ -314,7 +327,8 @@ int run_game(int argc,char** argv){
             if(frame==290){screen=Screen::Levels;settings.dark=true;chapter=0;}
             if(frame==316){screen=Screen::Settings;settings.dark=false;}
             if(frame==350){screen=Screen::Paused;game.pause(true);settings.dark=false;SetWindowSize(1600,900);}
-            hover=5;
+            if(frame==72||frame==139||frame==145||frame==209)campaign_drawer.toggle();
+            if(campaign_drawer.open()){inspected=13;hover=0;}else hover=5;
         }
         if(presentation_smoke){
             if(frame==1){screen=Screen::Settings;settings.dark=false;settings.music_volume=0.1f;settings.sound_volume=0;SaveStore store_test(executable/"smoke-saves"/"audio");store_test.save_settings(settings);std::string w;auto s=store_test.load_settings(w);smoke_ok&=s.sound_volume==0&&s.music_volume==0.1f;}
@@ -369,9 +383,11 @@ int run_game(int argc,char** argv){
 
         if(screen==Screen::Playing||screen==Screen::Paused||screen==Screen::Complete){
             ui::glass_surface(scene_card,theme.panel,22,false);
-            if(hover)inspected=hover;
+            if(hover&&!campaign_drawer.open())inspected=hover;
             if(inspected&&game.state().arrow(inspected).removed)inspected=0;
-            game_view.draw(renderer,game,camera.camera(),playing_area,inspected,xray,settings.dark);
+            const int highlight=hover?hover:campaign_drawer.hover()?campaign_drawer.hover():inspected;
+            game_view.draw(renderer,game,play_camera(),playing_area,highlight,xray,settings.dark,false,{},display::width()-400,
+                !campaign_drawer.open()||!highlight||highlight==game.hint_arrow());
         }
 
         auto sculpture=[&](Rectangle r){
@@ -479,7 +495,7 @@ int run_game(int argc,char** argv){
             float x=52+cw,y=218+2*ch;
             if(!levels&&saved&&saved->campaign){
                 if(ui::action_button({x,y,cw,ch},ui::Icon::Play,"继续主线挑战")){
-                    hover=inspected=0;shown_progress=0;hint_message.clear();
+                    campaign_drawer={};hover=inspected=0;shown_progress=0;hint_message.clear();
                     current=saved->record;campaign_mode=true;game=GameController::restore(saved->snapshot);
                     game.pause(false);camera=CameraController(current.level.dimensions);awarded=game.complete();screen=Screen::Playing;
                 }
@@ -574,7 +590,7 @@ int run_game(int argc,char** argv){
                 OpenURL("https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100787");
 
         }else if(screen==Screen::Playing){
-
+            ui::pointer_captured=campaign_drawer.captured;
             ui::GlassScope glass;
             DrawRectangle(0,0,width,75,theme.panel);
             DrawLineEx({0,75},{float(width),75},1,theme.border);
@@ -595,38 +611,43 @@ int run_game(int argc,char** argv){
             if(ui::dock_icon(tool(0),ui::Icon::Camera,"恢复默认视角"))camera.reset();
             if(ui::dock_icon(tool(1),ui::Icon::Xray,"空间透视",true,"campaign-xray",xray))xray=!xray;
             if(ui::dock_icon(tool(2),ui::Icon::Copy,"复制关卡种子"))SetClipboardText(std::to_string(current.seed).c_str());
-            ui::dock_icon(tool(3),ui::Icon::Help,"左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放");
+            ui::dock_icon(tool(3),ui::Icon::Help,campaign_drawer.open()?"单击选中 · 双击抽离 · 右键反向":"左键抽离 · 右键单击反向 · 右键拖动旋转 · 中键平移 · 滚轮缩放");
 
             ui::glass_surface(sidebar,ui::mix(theme.panel,theme.hover,.18f),22,false);
             const float x=sidebar.x+14,w=sidebar.width-28;
-            float y=104;
-            const auto removed=std::count_if(state.arrows().begin(),state.arrows().end(),[](auto a){return a.removed;});
-            const float target=float(removed)/std::max(std::size_t(1),state.arrows().size());
-            shown_progress+=(target-shown_progress)*(1-std::exp(-10*dt));
-            ui::progress_card(x,y,w,removed,state.arrows().size(),shown_progress);
-            ui::glass_surface({x,y,w,136},theme.panel,16,false);
-            const int id=game.hint_arrow()?game.hint_arrow():inspected;
-            if(id){
-                const auto& defs=state.level().arrows;
-                const auto& a=*std::find_if(defs.begin(),defs.end(),[&](const auto& arrow){return arrow.id==id;});
-                DrawCircleV({x+23,y+25},7,VisualStyle::identity(id));
-                ui::text("箭头 "+std::to_string(id),x+39,y+12,18);
-                const auto group=a.symbiosis_group?"共生组 "+std::to_string(*a.symbiosis_group):"独立箭头";
-                ui::label(std::string(a.reversible?"允许反向":"固定方向")+" · "+group,x+16,y+45);
-                std::string keys=a.key_ids.empty()?"无钥匙约束":"钥匙：";
-                for(int key:a.key_ids)keys+=std::to_string(key)+" ";
-                ui::label(ui::ellipsis(keys,w-32,14),x+16,y+72);
-                if(ui_measure(keys,14).x>w-32)ui::tooltip({x+16,y+72,w-32,21},"campaign-keys",keys);
-                auto motion=MovementEngine::simulate(state,id);
-                auto message=motion.success?std::string("可完整抽离"):motion.blocking_arrow?"被箭头 "+std::to_string(*motion.blocking_arrow)+" 阻挡":"当前运动约束阻挡";
-                ui::text(message,x+16,y+101,14,theme.accent);
-            }else{
-                ui::text("选择箭头",x+18,y+26,18);
-                ui::label("悬停箭头查看属性",x+18,y+63);
-                ui::label("左键抽离 · 右键单击反向",x+18,y+90);
+            if(campaign_drawer.open()){
+                campaign_drawer.panel({x,105,w,height-232.f},state,inspected,hover,false);
             }
-            y+=156;
-            ui::action_history(x,y,w,game.actions());
+            const int id=!campaign_drawer.open()&&game.hint_arrow()?game.hint_arrow():inspected;
+            if(!campaign_drawer.open()){
+                float y=104;
+                const auto removed=std::count_if(state.arrows().begin(),state.arrows().end(),[](auto a){return a.removed;});
+                const float target=float(removed)/std::max(std::size_t(1),state.arrows().size());
+                shown_progress+=(target-shown_progress)*(1-std::exp(-10*dt));
+                ui::progress_card(x,y,w,removed,state.arrows().size(),shown_progress);
+                ui::glass_surface({x,y,w,136},theme.panel,16,false);
+                if(id){
+                    const auto& defs=state.level().arrows;
+                    const auto& a=*std::find_if(defs.begin(),defs.end(),[&](const auto& arrow){return arrow.id==id;});
+                    DrawCircleV({x+23,y+25},7,VisualStyle::identity(id));
+                    ui::text("箭头 "+std::to_string(id),x+39,y+12,18);
+                    const auto group=a.symbiosis_group?"共生组 "+std::to_string(*a.symbiosis_group):"独立箭头";
+                    ui::label(std::string(a.reversible?"允许反向":"固定方向")+" · "+group,x+16,y+45);
+                    std::string keys=a.key_ids.empty()?"无钥匙约束":"钥匙：";
+                    for(int key:a.key_ids)keys+=std::to_string(key)+" ";
+                    ui::label(ui::ellipsis(keys,w-32,14),x+16,y+72);
+                    if(ui_measure(keys,14).x>w-32)ui::tooltip({x+16,y+72,w-32,21},"campaign-keys",keys);
+                    auto motion=MovementEngine::simulate(state,id);
+                    auto message=motion.success?std::string("可完整抽离"):motion.blocking_arrow?"被箭头 "+std::to_string(*motion.blocking_arrow)+" 阻挡":"当前运动约束阻挡";
+                    ui::text(message,x+16,y+101,14,theme.accent);
+                }else{
+                    ui::text("选择箭头",x+18,y+26,18);
+                    ui::label("悬停箭头查看属性",x+18,y+63);
+                    ui::label("左键抽离 · 右键单击反向",x+18,y+90);
+                }
+                y+=156;
+                ui::action_history(x,y,w,game.actions());
+            }
             const float by=height-76.f,cell=(w-96)/3;
             if(hint_message!=game.message())hint_message.clear();
             if(job.running()||!hint_message.empty()){
@@ -644,6 +665,7 @@ int run_game(int argc,char** argv){
             }
             if(ui::resource_button(slot(2),2,"撤销",state.undo_remaining(),ready&&game.can_undo())){game.undo();save();}
             if(ui::button({x+w-72,by,72,48},"重置",ui::Button::Danger,ready)){auto r=current;begin(r,campaign_mode);save();}
+            campaign_drawer.handle();
 
         }else if(screen==Screen::Paused){
 
@@ -707,6 +729,7 @@ int run_game(int argc,char** argv){
                 const char* name=frame==60?"01-light-1280.png":frame==130?"02-dark-1100.png":frame==200?"03-light-1600.png":frame==250?"04-dark-1920.png":frame==285?"05-chapters.png":frame==315?"06-levels.png":frame==345?"08-settings.png":"07-pause.png";
                 std::ofstream file(path/name,std::ios::binary);file.write(reinterpret_cast<const char*>(bytes),count);UnloadImage(shot);MemFree(bytes);
             }
+            if(frame==130||frame==200)smoke_ok&=campaign_drawer.open();
             if(frame==380){smoke_ok&=game.state().consistent()&&game.snapshot().actions.empty()&&current.number==19;std::cout<<"campaign_ui_smoke passed="<<smoke_ok<<" captures=8 state_unchanged=1\n";break;}
         }
         if(editor_smoke){screen=Screen::Sandbox;bool verified=workspace.editor_smoke(frame);if(frame>30&&verified){Image shot{rlReadScreenPixels(GetRenderWidth(),GetRenderHeight()),GetRenderWidth(),GetRenderHeight(),1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};int n=0;auto bytes=ExportImageToMemory(shot,".png",&n);std::ofstream file(executable/"editor-smoke.png",std::ios::binary);file.write(reinterpret_cast<const char*>(bytes),n);MemFree(bytes);UnloadImage(shot);std::cout<<"editor_smoke passed=1 verified_saved=1 challenge_isolated=1\n";break;}if(frame>1000){smoke_ok=false;break;}}
