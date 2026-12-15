@@ -89,7 +89,7 @@ public:
                 }else{status_=SpaceStatus::Failed;
                     message_=g.status==GenerationStatus::InvalidConfig?"空间尺寸与箭头设置不兼容，请缩短箭头或减少特殊机制数量；原空间已保留":
                         g.status==GenerationStatus::AttemptLimit?"当前设置较难排布，请降低填充率或减少特殊机制数量后重试；原空间已保留":
-                        "还没找到合适的空间，请换个种子，或试试交织模板；原空间已保留";
+                        "还没找到合适的空间，请更换种子或降低填充率；原空间已保留";
                     resume();}
             }
         }

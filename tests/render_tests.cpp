@@ -2,7 +2,7 @@
 #include "application/arrow_editor.h"
 #include "rendering/editor_coordinates.h"
 #include "rendering/workspace_layout.h"
-#include "rendering/scene_click.h"
+#include "rendering/spatial_drawer.h"
 #include "rendering/lab_presentation.h"
 #include "rendering/scene_viewport.h"
 #include "rendering/graph_layout.h"
@@ -21,6 +21,34 @@ int main(){try{
  check(limited.solve.status==SolveStatus::TIMEOUT&&limited.solve.visited_nodes==0,"Search limit fixture must match real solver");
  check(lab_result_summary(limited,large_state)==lab_search_limit(large_state),"Search limit explanation missing");
  auto topology=TopologicalSolver::solve(large_state);check(topology.status==TopologicalStatus::Solved,"Large topology alternative must remain usable");
+ DependencyView live;
+ live.sync(large_state,true);
+ check(live.ready(2)&&!live.ready(1),"Free play readiness must follow remaining arrows");
+ live.sync(large_state,true);
+ check(!live.changed,"Idle frames must not rebuild dependencies");
+ live.sync(large_state,false);
+ check(!live.ready(2),"Campaign must clear free play markers");
+ large_state.remove_arrow(2);
+ live.sync(large_state,false);
+ check(live.changed&&live.data->ids().size()==15&&!representative_id(*live.data,2),"Extracted node still present");
+ SpatialDrawer drawer;
+ auto drag=[&](float x,bool press,bool down){
+     return drawer.layout(1280,800,832,.5f,{x,438},press,down,!down);
+ };
+ drag(1265,true,true);
+ const float boundary=drag(1265,false,false);
+ check(drawer.open()&&boundary<832,"Edge click should open the graph");
+ drag(boundary,true,true);
+ check(drag(200,false,true)==WorkspaceLayout::minimum_scene,"Dragging must preserve scene width");
+ drag(1250,false,false);
+ check(!drawer.open(),"Dragging back to edge should dock the graph");
+ drag(1270,true,true);drag(730,false,false);
+ check(drawer.open(),"Pulling the edge should open the graph");
+ int selection=0;
+ check(!drawer.select(3,{20,20},1,selection)&&selection==3,"Graph mode single click must only inspect");
+ check(drawer.select(3,{20,20},1.2,selection),"Graph mode double click must extract");
+ drawer.select(3,{20,20},2,selection);drawer.close();drawer.toggle();
+ check(!drawer.select(3,{20,20},2.1,selection),"Closing drawer must cancel pending clicks");
  LabDoubleClick lab_click;
  check(!lab_click.click(1,{100,100},1.0),"Single lab click must only select");
  check(lab_click.click(1,{102,101},1.2),"Double lab click must extract");
@@ -40,6 +68,15 @@ int main(){try{
  press();right_click.update(false,true,false,false,{100,100},1);check(!release(),"Interrupted gesture resumed");
  press();right_click.update(false,true,false,true,{100,100},1,true);check(!release(),"Combined mouse gesture reversed arrow");
  auto reversal_level=prototype_level();reversal_level.arrows.front().reversible=true;reversal_level.rules.reverse_budget=3;
+ reversal_level.rules.undo_budget=1;
+ GameState direction(reversal_level);
+ live.sync(direction,true);
+ direction.reverse_arrow(1);
+ live.sync(direction,true);
+ check(live.changed,"Reversal must invalidate the graph");
+ direction.undo_reverse();
+ live.sync(direction,true);
+ check(live.changed,"Undo must invalidate the graph");
  GameController reversal_game(reversal_level);press();auto id=release();check(id==1&&reversal_game.reverse(id)&&reversal_game.state().reverse_remaining()==2&&reversal_game.state().arrow(id).reversed,"Right click did not use real reverse transaction");
  check(EditorCoordinates::display({2,3,4})==Point3D{2,4,3},"Editor Z-up display");check(EditorCoordinates::engine({2,4,3})==Point3D{2,3,4},"Editor coordinate input mapping");check(EditorCoordinates::engine(EditorCoordinates::display({1,6,3}))==Point3D{1,6,3},"Editor coordinates round trip");
  WorkspaceLayout panes;for(float width:{1280.0f,1600.0f,1920.0f})for(int mode=0;mode<4;++mode){panes.drag(width,mode,-100);check(panes.boundary(width,mode)>=460,"Divider scene lower bound");panes.drag(width,mode,10000);check(width-panes.boundary(width,mode)>=WorkspaceLayout::minimum_panel(mode)-.01f,"Divider panel lower bound");}

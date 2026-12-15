@@ -197,4 +197,21 @@ inline std::string ellipsis(const std::string& s,float width,int size=Tokens::ca
     std::string out;for(std::size_t i=0;i<s.size();){int bytes=0;GetCodepointNext(s.c_str()+i,&bytes);if(bytes<=0)break;auto next=s.substr(i,std::size_t(bytes));if(ui_measure((out+next+"…").c_str(),size).x>width)break;out+=next;i+=std::size_t(bytes);}return out+"…";
 }
 inline void notice(Rectangle r,const std::string& s){box(r,mix(theme.panel,theme.hover,.55f),4);DrawRectangle(int(r.x),int(r.y+8),2,int(r.height-16),theme.accent);wrapped(s,r.x+14,r.y+12,r.width-28,Tokens::caption,theme.accent);}
+enum class PauseAction { None, Resume, Restart, Home };
+inline PauseAction pause_menu(int width,int height,const std::string& context,bool can_restart=true){
+    const float cx=width*.5f,top=height*.5f-152;
+    DrawRectangle(0,0,width,height,Fade(Color{17,20,47,255},.45f));
+    ui::GlassScope glass;
+    Rectangle modal{cx-235,top,470,304};
+    ui::box(modal,theme.panel,26);
+    ui::glass_surface(modal,ui::mix(theme.panel,theme.hover,.38f),26);
+    ui::glass_surface({cx-25,top+22,50,50},ui::tile_color(0),25,false);
+    ui::draw_icon(ui::Icon::Pause,{cx,top+47},theme.accent,24);
+    ui::text("已暂停",cx-ui_measure("已暂停",26).x/2,top+81,26);
+    ui::text(context,cx-ui_measure(context,15).x/2,top+124,15,theme.muted);
+    if(ui::action_button({cx-205,top+168,410,50},ui::Icon::Play,"继续游戏"))return PauseAction::Resume;
+    if(ui::button({cx-205,top+232,199,44},"重新开始",Button::Danger,can_restart))return PauseAction::Restart;
+    if(ui::button({cx+6,top+232,199,44},"保存并返回菜单"))return PauseAction::Home;
+    return PauseAction::None;
+}
 }
