@@ -21,16 +21,29 @@ public:
     std::optional<DependencyEdge> edge;
     int hovered=0;
     bool changed=false;
+    bool ready(int id)const{return ready_nodes_.count(id)!=0;}
+    void sync(const GameState& state,bool full){
+        std::string key=full?"full":"basic";
+        for(const auto& arrow:state.arrows())key+=arrow.removed?'x':arrow.reversed?'r':'o';
+        changed=key!=graph_key_;
+        if(!changed)return;
+        data=DependencyGraph::build(state);
+        layout_=layout_graph(*data);
+        graph_key_=std::move(key);
+        edge.reset();
+        ready_nodes_.clear();
+        if(full)for(int id:data->ids()){
+            if(MovementEngine::simulate(state,id).success)ready_nodes_.insert(id);
+        }
+    }
     bool draw(Rectangle area,const GameState& state,int& selected,int scene_hover,bool full,int event_focus=0);
 };
 
 inline bool DependencyView::draw(Rectangle area,const GameState& state,int& selected,int scene_hover,bool full,int event_focus){
     using ui::text;
     using ui::label;
-    std::string key=full?"full":"basic";
-    for(auto a:state.arrows())key+=a.removed?'x':a.reversed?'r':'o';
-    changed=key!=graph_key_;
-    if(changed){data=DependencyGraph::build(state);layout_=layout_graph(*data);graph_key_=key;edge.reset();ready_nodes_.clear();if(full)for(int id:data->ids())if(MovementEngine::simulate(state,id).success)ready_nodes_.insert(id);}
+    sync(state,full);
+    if(edge&&edge->dependent!=representative_id(*data,selected))edge.reset();
     hovered=0;
     ui::box(area,theme.background);ui::outline(area,theme.border);
     Rectangle fit{area.x+area.width-48,area.y+10,36,36};bool hover=ui::over(area)&&!CheckCollisionPointRec(display::mouse(),fit);
@@ -113,11 +126,11 @@ inline bool DependencyView::draw(Rectangle area,const GameState& state,int& sele
         }
         if(edge_hit&&IsMouseButtonReleased(MOUSE_BUTTON_LEFT)&&pressed_){edge=edge_hit;selected=edge_hit->dependent;}
         for(int i=0;i<n;++i){auto p=positions[i];bool picked=std::find(data->groups()[i].begin(),data->groups()[i].end(),focus)!=data->groups()[i].end();
-            Color ring=!full?theme.border:ready_nodes_.count(ids[i])?VisualStyle::ready:layout_.nodes[i].cyclic?VisualStyle::cycle:theme.border;
+            Color ring=!full?theme.border:ready(ids[i])?VisualStyle::ready:layout_.nodes[i].cyclic?VisualStyle::cycle:theme.border;
             float emphasis=ui::ease("node-focus:"+std::to_string(ids[i]),picked?1.0f:0.0f);if(emphasis>.01f)DrawCircleV(p,radius+9+emphasis*3,Fade(theme.accent,emphasis*.15f));
             if(picked)ring=theme.accent;DrawCircleV(p,radius+3,ring);DrawCircleV(p,radius,VisualStyle::identity(ids[i]));if(picked)DrawCircleLines(int(p.x),int(p.y),radius+6,theme.accent);
             std::string id=std::to_string(ids[i]);int font=radius<15?12:16;if(radius>=11||picked)text(id,p.x-ui_measure(id.c_str(),font).x/2,p.y-ui_font_size(font)/2,font,{37,44,64,255});
-            if(full&&layout_.nodes[i].cyclic&&!ready_nodes_.count(ids[i]))ui::draw_icon(ui::Icon::Reset,{p.x+radius-2,p.y-radius+1},ring,13);
+            if(full&&layout_.nodes[i].cyclic&&!ready(ids[i]))ui::draw_icon(ui::Icon::Reset,{p.x+radius-2,p.y-radius+1},ring,13);
             if(data->groups()[i].size()>1&&graph_zoom_>.85f)text("共生",p.x-20,p.y+radius+6,12,theme.muted);
         }
     }

@@ -9,7 +9,7 @@ class SpatialDrawer {
     DependencyView view_;
     SceneClick press_;
     LabDoubleClick pair_;
-    bool open_=false,holding_=false,moved_=false,edge_press_=false;
+    bool open_=false,returning_=false,holding_=false,moved_=false,edge_press_=false;
     float ratio_=.50f,start_=0,offset_=0,split_=0;
     Rectangle handle_{};
 public:
@@ -17,14 +17,14 @@ public:
     bool open()const{return open_;}
     int hover()const{return open_?view_.hovered:0;}
     void cancel(){holding_=captured=false;press_.cancel();pair_.cancel();view_.hovered=0;}
-    void close(){open_=false;cancel();}
-    void toggle(){open_=!open_;pair_.cancel();press_.cancel();view_.hovered=0;view_.edge.reset();}
+    void close(){returning_=open_;open_=false;cancel();}
+    void toggle(){returning_=open_;open_=!open_;pair_.cancel();press_.cancel();view_.hovered=0;view_.edge.reset();}
 
     // Pressing the edge tab opens the drawer. Dragging its divider back to the edge docks it.
     float layout(float width,float height,float base,float dt,Vector2 mouse,bool pressed,bool down,bool released){
         handle_={width-30,(height+76)/2-40,30,80};
         const float lo=WorkspaceLayout::minimum_scene,hi=width-420;
-        if(!split_||!open_)split_=base;
+        if(!split_||(!open_&&!returning_))split_=base;
         const bool tab=CheckCollisionPointRec(mouse,handle_);
         const bool divider=open_&&mouse.y>90&&mouse.y<height-14&&std::abs(mouse.x-split_)<=9;
         if(pressed&&(tab||divider)){
@@ -38,21 +38,22 @@ public:
             if(moved_){
                 const float target=mouse.x-offset_;
                 if(target<width-90){
-                    open_=true;split_=std::clamp(target,lo,hi);
+                    open_=true;returning_=false;split_=std::clamp(target,lo,hi);
                     ratio_=split_/width;
-                }else if(released)open_=false;
+                }else if(released&&open_)toggle();
             }else if(released&&(edge_press_?tab:divider))toggle();
             if(!down)holding_=false;
         }
-        if(!open_)return split_=base;
+        if(!open_&&!returning_)return split_=base;
         const float target=open_?std::clamp(width*ratio_,lo,hi):base;
         if(!holding_)split_+=(target-split_)*(1-std::exp(-18*dt));
-        if(std::abs(split_-target)<.5f)split_=target;
+        if(std::abs(split_-target)<.5f){split_=target;returning_=false;}
         return split_=std::clamp(split_,lo,width-400);
     }
     float update(float width,float height,float base,float dt,bool enabled){
         if(!enabled||!IsWindowFocused()){
             cancel();
+            returning_=false;
             if(!enabled)open_=false;
             split_=open_?std::clamp(width*ratio_,WorkspaceLayout::minimum_scene,width-420):base;
             return split_;
@@ -99,9 +100,8 @@ public:
         const float x=r.x,y=r.y,w=r.width,bottom=y+r.height;
         ui::draw_icon(ui::Icon::Analyze,{x+12,y+18},theme.accent,22);
         text("空间解析",x+32,y+4,21);
-        if(ui::icon_button({x+w-38,y,36,36},ui::Icon::Next,"收起空间解析")){
-            toggle();return;
-        }
+        if(w>430)ui::label("单击选中 · 双击抽离",x+w-203,y+8);
+        const bool collapse=ui::icon_button({x+w-38,y,36,36},ui::Icon::Next,"收起空间解析");
         const float legend=bottom-142;
         view_.draw({x,y+46,w-8,legend-y-58},state,selected,scene_hover,full);
         text("实线 · 物理阻挡     虚线 · 钥匙条件",x+4,legend,13,theme.muted);
@@ -113,11 +113,12 @@ public:
             }
         }
         ui::glass_surface({x,legend+30,w,110},theme.panel,14,false);
+        if(collapse)toggle();
         const auto& graph=*view_.data;
         const int focus=representative_id(graph,selected);
         if(!focus){
             text("选择箭头",x+16,legend+48,17);
-            ui::label("单击选中 · 双击抽离 · 右键反向",x+16,legend+87);
+            ui::label(w>430?"点击图中节点，查看前置和后继":"单击选中 · 双击抽离 · 右键反向",x+16,legend+87);
             return;
         }
         DrawCircleV({x+21,legend+53},6,VisualStyle::identity(selected));

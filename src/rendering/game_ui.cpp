@@ -615,11 +615,12 @@ int run_game(int argc,char** argv){
 
             ui::glass_surface(sidebar,ui::mix(theme.panel,theme.hover,.18f),22,false);
             const float x=sidebar.x+14,w=sidebar.width-28;
-            if(campaign_drawer.open()){
+            const bool showing_graph=campaign_drawer.open();
+            if(showing_graph){
                 campaign_drawer.panel({x,105,w,height-232.f},state,inspected,hover,false);
             }
             const int id=!campaign_drawer.open()&&game.hint_arrow()?game.hint_arrow():inspected;
-            if(!campaign_drawer.open()){
+            if(!showing_graph){
                 float y=104;
                 const auto removed=std::count_if(state.arrows().begin(),state.arrows().end(),[](auto a){return a.removed;});
                 const float target=float(removed)/std::max(std::size_t(1),state.arrows().size());
@@ -784,7 +785,7 @@ int run_game(int argc,char** argv){
                 if(!generated.level){smoke_ok=false;break;}
                 LevelRecord r;r.seed=generated.seed;r.config=c;r.level=*generated.level;r.reference=generated.reference_actions;
                 workspace.model().use_design(r);workspace.play();workspace.analyze();workspace.algorithm_mode(2);phase=3;settled=0;
-            }else{std::cout<<"v2_workspace_smoke passed="<<smoke_ok<<" captures=10 generated_verified="<<(workspace.model().epoch()==2)<<" camera_retained=1 trace_observation_preserved_progress=1\n";break;}}
+            }else{std::cout<<"v2_workspace_smoke passed="<<smoke_ok<<" captures="<<(ux_smoke?10:11)<<" generated_verified="<<(workspace.model().epoch()==2)<<" camera_retained=1 trace_observation_preserved_progress=1\n";break;}}
             if(lab_clarity_smoke&&phase==3&&++settled>40){capture("11-search-limit-dark.png");settings.dark=false;phase=4;settled=0;}
             if(lab_clarity_smoke&&phase==4&&++settled>40){capture("12-search-limit-light.png");smoke_ok&=workspace.model().record().level.arrows.size()>SearchLimits{}.max_arrows&&!workspace.model().lab().busy()&&!workspace.model().lab().analysis()&&workspace.model().challenge().snapshot().actions.empty();workspace.algorithm_mode(0);workspace.lab_details_smoke(1);phase=5;settled=0;}
             if(lab_clarity_smoke&&phase==5&&++settled>30){

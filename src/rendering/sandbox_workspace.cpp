@@ -564,7 +564,7 @@ bool SandboxWorkspace::draw(float dt,bool dark,float speed){
         }
         if(!editor_.draft().empty())DrawSphere(world(editor_.draft().front()),.13f,theme.accent);
         if(editor_hover_)DrawCubeWiresV(world(*editor_hover_),{.96f,.96f,.96f},editor_.can_place(*editor_hover_)?theme.accent:ui::danger_ink());
-    }):std::function<void()>{},int(width-WorkspaceLayout::minimum_panel(0)),layout_mode==1);
+    }):std::function<void()>{},int(width-WorkspaceLayout::minimum_panel(0)),layout_mode==1&&(!drawer_.open()||!visual_focus||visual_focus==visible.hint_arrow()));
     if(show_axes){
         display::scissor(int(scene.x),int(scene.y),int(scene.width),int(scene.height));
         auto annotation=[&](Vector3 v,const std::string& s,Color c,int size){
