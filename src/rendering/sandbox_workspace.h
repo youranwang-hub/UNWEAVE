@@ -3,7 +3,7 @@
 #include "application/sandbox_session.h"
 #include "rendering/scene_viewport.h"
 #include "rendering/ui_components.h"
-#include "rendering/dependency_view.h"
+#include "rendering/spatial_drawer.h"
 #include <set>
 #include "application/arrow_editor.h"
 #include <map>
@@ -75,7 +75,12 @@ class SandboxWorkspace {
     void advanced_details(float x,float& y,float w);
     void report(float x,float& y,float w);
     bool start_generation();
+    SpatialDrawer drawer_;
+    bool developer_=false;
 public:
+    void developer(bool enabled){developer_=enabled;}
+    void toggle_spatial(){drawer_.toggle();}
+    bool spatial_open()const{return drawer_.open();}
     explicit SandboxWorkspace(LevelRecord record);
     bool draw(float dt,bool dark,float speed=1);
     SandboxSession& model(){return session_;}

@@ -162,6 +162,8 @@ int run_game(int argc,char** argv){
 
     SandboxWorkspace workspace(showcases.empty()?LevelRecord{0,0,105,"",GenerationConfig{}, {},preview.state().level()}:showcases.back());
     bool workspace_restored=false;std::size_t workspace_epoch=0,workspace_revision=0;
+    const bool developer=v2_inspect||(argc>1&&std::string(argv[1])=="--developer");
+    workspace.developer(developer);
     workspace.design_path(executable/((smoke||v2_inspect)?"smoke-saves":"saves")/"design.json");
     Parameters parameters;BackgroundJob job;GameController game;LevelRecord current;CameraController camera(game.state().level().dimensions);SceneRenderer renderer;
 
@@ -431,7 +433,7 @@ int run_game(int argc,char** argv){
             ui::label("右键拖动旋转 · 中键平移 · 滚轮缩放",80,290);
             ui::label("左键单击抽离 · 右键单击反向。",80,330);
             ui::label("反向交换头尾；钥匙解除锁定；共生组同步抽离；限制出口需观察边界。",80,370);
-            ui::label("自由挑战与实验室共享进度；抽离、反向及解操作回放会同步。",80,410);
+            ui::label("点击右侧图标查看空间解析。单击选中箭头，双击抽离。",80,410);
             if(ui::button({80,490,240,44},"返回首页",ui::Button::Primary))screen=Screen::Main;
         }else if(screen==Screen::Lab){
             if(lab.draw(dt,settings.dark)){screen=lab_return_play?Screen::Playing:Screen::Overview;game.pause(!lab_return_play);notice.clear();}
@@ -494,7 +496,7 @@ int run_game(int argc,char** argv){
             DrawText(("种子 "+std::to_string(current.seed)+" · 尺寸 "+std::to_string(d.x)+" × "+std::to_string(d.y)+" × "+std::to_string(d.z)+" · 箭头 "+std::to_string(current.level.arrows.size())).c_str(),50,182,20,ink);
             camera.orbit({dt*6,0});game_view.draw(renderer,game,camera.camera(),{440,230,float(width-470),float(height-280)},0,xray,settings.dark,true);
             if(control(50,250,350,"自由挑战 / 继续挑战")){game.pause(false);screen=Screen::Playing;}
-            if(control(50,315,350,"算法分析与解构报告",!lab.model().busy())){lab.load(game.state());lab_return_play=false;screen=Screen::Lab;}
+            if(developer&&control(50,315,350,"算法分析与解构报告",!lab.model().busy())){lab.load(game.state());lab_return_play=false;screen=Screen::Lab;}
             if(control(50,380,350,"创造下一个空间"))screen=Screen::Infinite;
             if(control(50,445,350,"返回主菜单"))back();
         }else if(screen==Screen::Infinite){
@@ -632,7 +634,7 @@ int run_game(int argc,char** argv){
                 ui::box({x,by-40,w,32},theme.hover,10);
                 ui::text(msg,x+(w-ui_measure(msg,15).x)/2,by-35,15,theme.accent);
             }
-            if(!campaign_mode&&ui::button({x,by-98,w,42},"分析当前剩余空间",ui::Button::Secondary,!game.busy()&&!job.running()&&!lab.model().busy())){game.pause(true);lab.load(state);lab_return_play=true;screen=Screen::Lab;}
+            if(developer&&!campaign_mode&&ui::button({x,by-98,w,42},"分析当前剩余空间",ui::Button::Secondary,!game.busy()&&!job.running()&&!lab.model().busy())){game.pause(true);lab.load(state);lab_return_play=true;screen=Screen::Lab;}
             auto slot=[&](int i){return Rectangle{x+i*(cell+8),by,cell,48};};
             const bool ready=!game.busy()&&!job.running();
             if(ui::resource_button(slot(0),0,"反向",state.reverse_remaining(),ready&&id&&game.can_reverse(id))){if(game.reverse(id))save();}
@@ -728,6 +730,9 @@ int run_game(int argc,char** argv){
             if(frame==66){if(resize_smoke)SetWindowSize(1920,1080);workspace.play();}
             if(frame==115)capture("03-challenge-light.png");
             if(frame==116){auto p=Solver::solve(workspace.model().challenge().state());if(!p.actions.empty()){auto a=p.actions.front();if(a.kind==ActionKind::Reverse)workspace.model().challenge().reverse(a.arrow_id);else workspace.model().challenge().request_extract(a.arrow_id);}}
+            if(!ux_smoke&&frame==150)workspace.toggle_spatial();
+            if(!ux_smoke&&frame==245){smoke_ok&=workspace.spatial_open();capture("11-spatial-free.png");}
+            if(!ux_smoke&&frame==246)workspace.toggle_spatial();
             if(frame==300){smoke_ok&=workspace.analyze();if(ux_smoke){workspace.algorithm_mode(1);workspace.model().lab().analyze_topology();}else workspace.model().lab().analyze();}
             if(ux_smoke&&frame==330&&!workspace.model().lab().busy())workspace.model().lab().step_event();
             if(frame==338&&!workspace.model().lab().busy())workspace.model().lab().play_events();
