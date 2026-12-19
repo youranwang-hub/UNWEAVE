@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="89" height="24" role="img" aria-label="raylib 5.5">
+<clipPath id="clip"><rect width="89" height="24" rx="5"/></clipPath>
+<g clip-path="url(#clip)"><rect width="89" height="24" fill="#293149"/><rect x="53" width="36" height="24" fill="#5656bc"/></g>
+<g fill="white" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="12"><text x="26.5" y="16">raylib</text><text x="71.0" y="16">5.5</text></g></svg>
